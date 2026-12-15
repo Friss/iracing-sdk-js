@@ -86,7 +86,6 @@ namespace platform
 #endif
     void SharedMemory::close()
     {
-        size_ = 0;
 #ifdef _WIN32
         if (data_)
         {
@@ -110,6 +109,7 @@ namespace platform
             handle_ = -1;
         }
 #endif
+        size_ = 0;
     }
 
     void *SharedMemory::getData() const

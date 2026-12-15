@@ -10,6 +10,15 @@ permissions:
   contents: read
 
 jobs:
+  linux-shared-memory:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Verify shared memory is unmapped on close
+        run: |
+          g++ -std=c++17 test/shared-memory-linux.cpp src/cpp/platform/platform.cpp -pthread -lrt -o shared-memory-test
+          ./shared-memory-test
+
   build:
     runs-on: ${{ matrix.runner }}
     strategy:
