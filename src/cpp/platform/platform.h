@@ -36,6 +36,7 @@ namespace platform
 #endif
         void close();
         void *getData() const;
+        size_t size() const { return size_; }
         bool isOpen() const;
 
     private:

@@ -2,14 +2,12 @@
 
 #ifdef _WIN32
 #include "irsdk/irsdk_defines.h"
-#define WIN32_LEAN_AND_MEAN
-#include <windows.h>
 
 void NodeIrSdk::broadcastCmd(int cmd, int var1, int var2)
 {
-        static unsigned int msgId = RegisterWindowMessageA((LPCSTR)IRSDK_BROADCASTMSGNAME);
+        static const UINT msgId = RegisterWindowMessage(IRSDK_BROADCASTMSGNAME);
 
-        if (cmd >= 0 && cmd < irsdk_BroadcastLast)
+        if (msgId && cmd >= 0 && cmd < irsdk_BroadcastLast)
         {
                 SendNotifyMessage(HWND_BROADCAST, msgId, MAKELONG(cmd, var1), var2);
         }

@@ -4,6 +4,113 @@ const { describe, it, mock, beforeEach, afterEach } = require('node:test');
 const assert = require('node:assert');
 
 describe('JsIrSdk', function () {
+  it('waits to poll until startup succeeds and cancels retries on stop', (t) => {
+    t.mock.timers.enable();
+    const start = t.mock.fn(() => false);
+    const isConnected = t.mock.fn(() => true);
+    const sdk = new JsIrSdk(
+      { ...IrSdkWrapper, start, isConnected },
+      { telemetryUpdateInterval: 10, sessionInfoUpdateInterval: 100 }
+    );
+    t.mock.timers.tick(9999);
+    assert.strictEqual(isConnected.mock.callCount(), 0);
+    start.mock.mockImplementation(() => true);
+    t.mock.timers.tick(1);
+    t.mock.timers.tick(10);
+    assert.strictEqual(sdk.connected, true);
+    isConnected.mock.mockImplementation(() => false);
+    t.mock.timers.tick(10);
+    assert.strictEqual(sdk.connected, false);
+    sdk.stop();
+    t.mock.timers.tick(10000);
+    assert.strictEqual(start.mock.callCount(), 2);
+  });
+
+  it('stops before emitting telemetry when the description listener stops', (t) => {
+    t.mock.timers.enable();
+    const sdk = new JsIrSdk(
+      {
+        ...IrSdkWrapper,
+        isConnected: () => true,
+        updateTelemetry: () => true,
+      },
+      { telemetryUpdateInterval: 1, sessionInfoUpdateInterval: 100 }
+    );
+    sdk.once('TelemetryDescription', () => sdk.stop());
+    sdk.on('Telemetry', () => assert.fail('unexpected telemetry after stop'));
+    t.mock.timers.tick(10);
+    assert.strictEqual(sdk.telemetry, null);
+    assert.strictEqual(sdk.telemetryDescription, null);
+  });
+
+  it('delivers retained ticks in order only at fast polling intervals', (t) => {
+    t.mock.timers.enable();
+    for (const interval of [1, 10]) {
+      const sdk = new JsIrSdk(
+        {
+          ...IrSdkWrapper,
+          isConnected: () => true,
+          updateTelemetry: (recover) => (recover ? 3 : 1),
+          getTelemetry: (index) => ({
+            SessionTick: interval === 1 ? 5 + index : 7,
+          }),
+        },
+        { telemetryUpdateInterval: interval, sessionInfoUpdateInterval: 100 }
+      );
+      const ticks = [];
+      sdk.on('Telemetry', ({ values }) => ticks.push(values.SessionTick));
+      t.mock.timers.tick(interval);
+      assert.deepStrictEqual(ticks, interval === 1 ? [5, 6, 7] : [7]);
+      assert.strictEqual(sdk.telemetry.values.SessionTick, 7);
+      sdk.stop();
+    }
+  });
+
+  it('stops reading retained frames when a listener stops the SDK', (t) => {
+    t.mock.timers.enable();
+    const getTelemetry = t.mock.fn(() => ({}));
+    const sdk = new JsIrSdk(
+      {
+        ...IrSdkWrapper,
+        isConnected: () => true,
+        updateTelemetry: () => 3,
+        getTelemetry,
+      },
+      { telemetryUpdateInterval: 1, sessionInfoUpdateInterval: 100 }
+    );
+    sdk.once('Telemetry', () => sdk.stop());
+    t.mock.timers.tick(1);
+    assert.strictEqual(getTelemetry.mock.callCount(), 1);
+    assert.strictEqual(sdk.telemetry, null);
+  });
+
+  it('preserves legacy team names and clears session data on disconnect', (t) => {
+    t.mock.timers.enable();
+    const isConnected = t.mock.fn(() => true);
+    const sdk = new JsIrSdk(
+      {
+        ...IrSdkWrapper,
+        isConnected,
+        updateSessionInfo: () => true,
+        getSessionInfo: () =>
+          Buffer.from(
+            "TeamName: René's team: #1\r\nNote: 'TeamName: unchanged'\r\n",
+            'latin1'
+          ),
+      },
+      { telemetryUpdateInterval: 10, sessionInfoUpdateInterval: 1 }
+    );
+    t.mock.timers.tick(1);
+    assert.deepStrictEqual(sdk.sessionInfo.data, {
+      TeamName: "René's team: #1",
+      Note: 'TeamName: unchanged',
+    });
+    isConnected.mock.mockImplementation(() => false);
+    t.mock.timers.tick(1);
+    assert.strictEqual(sdk.sessionInfo, null);
+    sdk.stop();
+  });
+
   it('emits "Connected" when iRacing available', function (context) {
     context.mock.timers.enable();
 
@@ -14,7 +121,7 @@ describe('JsIrSdk', function () {
     const irSdkWrapperMockObj = Object.create(IrSdkWrapper);
     const start = mock.method(irSdkWrapperMockObj, 'start', () => true);
 
-    irsdk = new JsIrSdk(irSdkWrapperMockObj, opts);
+    const irsdk = new JsIrSdk(irSdkWrapperMockObj, opts);
     const isConnected = mock.method(
       irSdkWrapperMockObj,
       'isConnected',
@@ -78,17 +185,12 @@ describe('JsIrSdk', function () {
 
     context.mock.timers.tick(2500);
     isConnected.mock.mockImplementation(() => false);
-    const isInitialized = mock.method(
-      irSdkWrapperMockObj,
-      'isInitialized',
-      () => false
-    );
-    context.mock.timers.tick(11000);
+    context.mock.timers.tick(2000);
+    context.mock.timers.tick(10000);
 
     assert.strictEqual(start.mock.callCount(), 2);
 
     isConnected.mock.mockImplementation(() => true);
-    isInitialized.mock.mockImplementation(() => true);
 
     const spy = context.mock.fn();
     irsdk.on('Connected', spy);
@@ -135,7 +237,7 @@ describe('JsIrSdk', function () {
     const irSdkWrapperMockObj = Object.create(IrSdkWrapper);
     mock.method(irSdkWrapperMockObj, 'updateTelemetry', () => true);
     mock.method(irSdkWrapperMockObj, 'getTelemetry', () => ({
-      values: { RPM: 1100 },
+      RPM: 1100,
     }));
     mock.method(irSdkWrapperMockObj, 'isConnected', () => true);
     const irsdk = new JsIrSdk(irSdkWrapperMockObj, opts);
@@ -164,7 +266,7 @@ describe('JsIrSdk', function () {
     const irSdkWrapperMockObj = Object.create(IrSdkWrapper);
     mock.method(irSdkWrapperMockObj, 'updateSessionInfo', () => true);
     mock.method(irSdkWrapperMockObj, 'getSessionInfo', () => {
-      return '---\ntype: race\n';
+      return Buffer.from('---\ntype: race\n');
     });
     mock.method(irSdkWrapperMockObj, 'isConnected', () => true);
     const irsdk = new JsIrSdk(irSdkWrapperMockObj, opts);
@@ -250,6 +352,11 @@ describe('JsIrSdk', function () {
     });
 
     describe('.execPitCmd(cmd, [arg])', function () {
+      it('selects the tire compound by index', () => {
+        irsdk.execPitCmd('tc', 1);
+        assert.deepStrictEqual(sendCmd.mock.calls[0].arguments, [9, 12, 1]);
+      });
+
       it('sends command when cmd given as integer', function () {
         irsdk.execPitCmd(1);
         assert.strictEqual(sendCmd.mock.callCount(), 1);

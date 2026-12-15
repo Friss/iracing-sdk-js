@@ -1,250 +1,191 @@
 #include "IRSDKWrapper.h"
-#include <iostream>
-#include <climits>
+#include <atomic>
+#include <cstddef>
+#include <utility>
 
-// npm install --debug enables debug prints
-#ifdef _DEBUG
-#define debug(x) std::cout << x << std::endl;
-#else
-#define debug(x)
-#endif
-
-NodeIrSdk::IRSDKWrapper::IRSDKWrapper() : pHeader(NULL), lastTickCount(INT_MIN), lastSessionInfoUpdate(INT_MIN),
-                                          data(NULL), dataLen(-1), sessionInfoStr()
+namespace NodeIrSdk
 {
-  debug("IRSDKWrapper: constructing...");
-}
+  static_assert(sizeof(irsdk_header) == 112);
+  static_assert(offsetof(irsdk_header, curBufTickCount) == 40);
+  static_assert(offsetof(irsdk_header, curBuf) == 44);
+  static_assert(offsetof(irsdk_header, varBuf) == 48);
+  static_assert(sizeof(irsdk_varBuf) == 16);
+  static_assert(offsetof(irsdk_varBuf, tickCountBegin) == 8);
+  static_assert(sizeof(irsdk_varHeader) == 144);
 
-NodeIrSdk::IRSDKWrapper::~IRSDKWrapper()
-{
-  debug("IRSDKWrapper: deconstructing...");
-  shutdown();
-}
-
-bool NodeIrSdk::IRSDKWrapper::startup()
-{
-  debug("IRSDKWrapper: starting up...");
-
-  if (!sharedMem_.isOpen())
+  bool IRSDKWrapper::startup()
   {
-    debug("IRSDKWrapper: opening mem map...");
-    if (!sharedMem_.open(IRSDK_MEMMAPFILENAME))
-    {
-      return false;
-    }
-    pHeader = (irsdk_header *)sharedMem_.getData();
-    lastTickCount = INT_MIN;
+    if (isInitialized())
+      return true;
 
-    if (!dataEvent_.create(IRSDK_DATAVALIDEVENTNAME))
+    if (!sharedMem.open(IRSDK_MEMMAPFILENAME) || sharedMem.size() < sizeof(irsdk_header) ||
+        !dataEvent.create(IRSDK_DATAVALIDEVENTNAME))
     {
       shutdown();
       return false;
     }
+    return true;
   }
-  debug("IRSDKWrapper: start up ready.");
-  return true;
-}
 
-bool NodeIrSdk::IRSDKWrapper::isInitialized() const
-{
-  if (!sharedMem_.isOpen())
+  void IRSDKWrapper::shutdown()
   {
-    debug("IRSDKWrapper: not initialized...");
-    return false;
+    sharedMem.close();
+    dataEvent.close();
+    reader = Reader{};
   }
-  debug("IRSDKWrapper: is initialized...");
-  return true;
-}
 
-bool NodeIrSdk::IRSDKWrapper::isConnected() const
-{
-  bool status = pHeader && pHeader->status == irsdk_stConnected;
-  debug("IRSDKWrapper: sim status: " << status);
-  return status;
-}
-
-void NodeIrSdk::IRSDKWrapper::shutdown()
-{
-  debug("IRSDKWrapper: shutting down...");
-
-  sharedMem_.close();
-  dataEvent_.close();
-
-  pHeader = NULL;
-  lastTickCount = INT_MIN;
-  lastSessionInfoUpdate = INT_MIN;
-  delete[] data;
-  data = NULL;
-  lastValidTime = time(NULL);
-  varHeadersArr.clear();
-  sessionInfoStr = "";
-
-  debug("IRSDKWrapper: shutdown ready.");
-}
-
-bool NodeIrSdk::IRSDKWrapper::updateSessionInfo()
-{
-  debug("IRSDKWrapper: updating session info...");
-  if (startup())
+  bool MemoryView::contains(int offset, size_t length) const
   {
-    int counter = pHeader->sessionInfoUpdate;
-
-    if (counter > lastSessionInfoUpdate)
-    {
-      sessionInfoStr = getSessionInfoStr();
-      lastSessionInfoUpdate = counter;
-      return true;
-    }
-    return false;
+    return bytes && offset >= 0 && static_cast<size_t>(offset) <= size && length <= size - offset;
   }
-  return false;
-}
 
-const std::string NodeIrSdk::IRSDKWrapper::getSessionInfo() const
-{
-  return sessionInfoStr;
-}
-
-bool NodeIrSdk::IRSDKWrapper::updateTelemetry()
-{
-  debug("IRSDKWrapper: updating telemetry...");
-  if (isInitialized() && isConnected())
+  // A view can start at an unaligned byte offset in a Node Buffer.
+  static irsdk_header readHeader(MemoryView view)
   {
-    if (varHeadersArr.empty())
-    {
-      updateVarHeaders();
-    }
-    // if sim is not active, then no new data
-    if (pHeader->status != irsdk_stConnected)
-    {
-      debug("IRSDKWrapper: not connected, break");
-      lastTickCount = INT_MIN;
+    irsdk_header header;
+    std::memcpy(&header, view.bytes, sizeof(header));
+    return header;
+  }
+
+  bool MemoryView::connected() const
+  {
+    return contains(0, sizeof(irsdk_header)) && (readHeader(*this).status & irsdk_stConnected);
+  }
+
+  bool Reader::updateSessionInfo(MemoryView view)
+  {
+    if (!view.connected())
       return false;
+
+    const auto h = readHeader(view);
+    if (lastSessionUpdate == h.sessionInfoUpdate || h.sessionInfoLen <= 0 ||
+        !view.contains(h.sessionInfoOffset, h.sessionInfoLen))
+      return false;
+
+    std::string next(view.bytes + h.sessionInfoOffset, h.sessionInfoLen);
+    std::atomic_thread_fence(std::memory_order_acq_rel);
+    if (readHeader(view).sessionInfoUpdate != h.sessionInfoUpdate)
+      return false;
+
+    const auto end = next.find('\0');
+    if (end != std::string::npos)
+      next.resize(end);
+    if (next.empty())
+      return false;
+
+    session = std::move(next);
+    lastSessionUpdate = h.sessionInfoUpdate;
+    return true;
+  }
+
+  bool Reader::readHeaders(MemoryView view, const irsdk_header &h)
+  {
+    if (h.numVars <= 0 || static_cast<size_t>(h.numVars) > view.size / sizeof(irsdk_varHeader) ||
+        !view.contains(h.varHeaderOffset, h.numVars * sizeof(irsdk_varHeader)))
+      return false;
+
+    // Copy once per layout. Never follow offsets from mutable shared metadata
+    // after validating them, even if the sim is switching sessions.
+    std::vector<irsdk_varHeader> next(h.numVars);
+    std::memcpy(next.data(), view.bytes + h.varHeaderOffset, next.size() * sizeof(irsdk_varHeader));
+    for (auto &v : next)
+    {
+      if (v.type < 0 || v.type >= irsdk_ETCount || v.offset < 0 || v.offset >= h.bufLen ||
+          v.count <= 0 || v.count > (h.bufLen - v.offset) / irsdk_VarTypeBytes[v.type])
+        return false;
+
+      v.name[sizeof(v.name) - 1] = '\0';
+      v.desc[sizeof(v.desc) - 1] = '\0';
+      v.unit[sizeof(v.unit) - 1] = '\0';
     }
 
-    debug("IRSDKWrapper: finding latest buffer");
-    int latest = 0;
-    for (int i = 1; i < pHeader->numBuf; i++)
-      if (pHeader->varBuf[latest].tickCount < pHeader->varBuf[i].tickCount)
-        latest = i;
+    variables = std::move(next);
+    headerOffset = h.varHeaderOffset;
+    return true;
+  }
 
-    debug("IRSDKWrapper: latest buffer " << latest);
+  static bool copyRow(MemoryView view, const irsdk_header &h, int index, std::vector<char> &row)
+  {
+    const auto &buf = h.varBuf[index];
+    if (!view.contains(buf.bufOffset, h.bufLen))
+      return false;
 
-    // if newer than last received, then report new data
-    if (lastTickCount < pHeader->varBuf[latest].tickCount)
+    row.resize(h.bufLen);
+    std::atomic_thread_fence(std::memory_order_acq_rel);
+    std::memcpy(row.data(), view.bytes + buf.bufOffset, row.size());
+    std::atomic_thread_fence(std::memory_order_acq_rel);
+    // The completed tick stays unchanged while the producer overwrites
+    // this row. The begin marker changes before the first byte is written.
+    const auto after = readHeader(view);
+    const auto &check = after.varBuf[index];
+    return (after.status & irsdk_stConnected) && check.tickCount == buf.tickCount &&
+           check.tickCountBegin == buf.tickCountBegin;
+  }
+
+  bool Reader::updateTelemetry(MemoryView view, bool recover)
+  {
+    count = 0;
+    if (!view.contains(0, sizeof(irsdk_header)))
+      return false;
+
+    for (int attempt = 0; attempt < 2; ++attempt)
     {
-      debug("IRSDKWrapper: new data, attempting to copy");
-      if (data == NULL || dataLen != pHeader->bufLen)
-      {
-        debug("IRSDKWrapper: create new data array");
-        if (data != NULL)
-          delete[] data;
-        data = NULL;
+      const auto h = readHeader(view);
+      if (!(h.status & irsdk_stConnected) || h.numBuf <= 0 || h.numBuf > IRSDK_MAX_BUFS ||
+          h.curBuf >= h.numBuf || h.bufLen <= 0)
+        return false;
 
-        if (pHeader->bufLen > 0)
+      // SDK 1.20 reused zero padding without changing IRSDK_VER. Older
+      // mappings and disk recordings still need the highest completed tick.
+      int latest = h.curBuf;
+      bool legacy = h.curBufTickCount == 0 && h.curBuf == 0;
+      for (int i = 0; legacy && i < h.numBuf; ++i)
+        legacy = h.varBuf[i].tickCountBegin == 0;
+      if (legacy)
+      {
+        for (int i = 1; i < h.numBuf; ++i)
+          if (h.varBuf[i].tickCount > h.varBuf[latest].tickCount)
+            latest = i;
+      }
+
+      const auto &buf = h.varBuf[latest];
+      if (!legacy && (h.curBufTickCount != buf.tickCount || buf.tickCountBegin != buf.tickCount))
+        continue;
+      if (buf.tickCount == -1 || lastTick == buf.tickCount || !view.contains(buf.bufOffset, h.bufLen))
+        return false;
+
+      const bool changed = variables.size() != static_cast<size_t>(h.numVars) ||
+                           headerOffset != h.varHeaderOffset ||
+                           rows.front().size() != static_cast<size_t>(h.bufLen) ||
+                           (lastTick && buf.tickCount < *lastTick);
+      if (changed && !readHeaders(view, h))
+        return false;
+
+      // A Windows timer can wake after two publications. Copy retained rows
+      // oldest first, bounded by the ring and the published tick. Never
+      // follow a future tick or a slot the producer is already reusing.
+      size_t copied = 0;
+      if (recover && !legacy && !changed && lastTick && buf.tickCount > *lastTick + 1LL)
+      {
+        for (int age = h.numBuf - 1; age > 0; --age)
         {
-          dataLen = pHeader->bufLen;
-          data = new char[dataLen];
-        }
-        else
-        {
-          debug("IRSDKWrapper: weird bufferLen.. skipping");
-          return false;
+          const auto tick = static_cast<long long>(buf.tickCount) - age;
+          if (tick <= *lastTick)
+            continue;
+          const int index = (latest + h.numBuf - age) % h.numBuf;
+          const auto &prior = h.varBuf[index];
+          if (prior.tickCount == tick && prior.tickCountBegin == tick &&
+              copyRow(view, h, index, rows.at(copied)))
+            ++copied;
         }
       }
-      // try to get data
-      // try twice to get the data out
-      for (int count = 0; count < 2; count++)
+      if (copyRow(view, h, latest, rows.at(copied)))
       {
-        debug("IRSDKWrapper: copy attempt " << count);
-        int curTickCount = pHeader->varBuf[latest].tickCount;
-        const char *sharedData = static_cast<const char *>(sharedMem_.getData());
-        memcpy(data, sharedData + pHeader->varBuf[latest].bufOffset, pHeader->bufLen);
-        if (curTickCount == pHeader->varBuf[latest].tickCount)
-        {
-          lastTickCount = curTickCount;
-          lastValidTime = time(NULL);
-          debug("IRSDKWrapper: copy complete");
-          return true;
-        }
+        count = copied + 1;
+        lastTick = buf.tickCount;
+        return true;
       }
-      // if here, the data changed out from under us.
-      debug("IRSDKWrapper: copy failed");
-      return false;
     }
-    // if older than last received, then reset, we probably disconnected
-    else if (lastTickCount > pHeader->varBuf[latest].tickCount)
-    {
-      debug("IRSDKWrapper: ???");
-      lastTickCount = INT_MIN;
-      return false;
-    }
-    // else the same, and nothing changed this tick
-  }
-  debug("IRSDKWrapper: no new telemetry data");
-  return false;
-}
-
-double NodeIrSdk::IRSDKWrapper::getLastTelemetryUpdateTS() const
-{
-  return 1000.0f * lastValidTime;
-}
-
-const char *NodeIrSdk::IRSDKWrapper::getSessionInfoStr() const
-{
-  debug("IRSDKWrapper: getSessionInfoStr");
-  if (isInitialized() && pHeader)
-  {
-    return static_cast<const char *>(sharedMem_.getData()) + pHeader->sessionInfoOffset;
-  }
-
-  return NULL;
-}
-
-void NodeIrSdk::IRSDKWrapper::updateVarHeaders()
-{
-  debug("IRSDKWrapper: updating varHeaders...");
-  varHeadersArr.clear();
-
-  if (!pHeader)
-    return;
-
-  const char *sharedData = static_cast<const char *>(sharedMem_.getData());
-  for (int index = 0; index < pHeader->numVars; ++index)
-  {
-    irsdk_varHeader *pVarHeader = &((irsdk_varHeader *)(sharedData + pHeader->varHeaderOffset))[index];
-    varHeadersArr.push_back(pVarHeader);
-  }
-  debug("IRSDKWrapper: varHeaders update done.");
-}
-
-NodeIrSdk::IRSDKWrapper::TelemetryVar::TelemetryVar(irsdk_varHeader *varHeader) : header(varHeader)
-{
-  value = new char[irsdk_VarTypeBytes[varHeader->type] * varHeader->count];
-  type = (irsdk_VarType)varHeader->type;
-}
-
-NodeIrSdk::IRSDKWrapper::TelemetryVar::~TelemetryVar()
-{
-  delete value;
-}
-
-const std::vector<irsdk_varHeader *> NodeIrSdk::IRSDKWrapper::getVarHeaders() const
-{
-  debug("IRSDKWrapper: getVarHeaders");
-  return varHeadersArr;
-}
-
-bool NodeIrSdk::IRSDKWrapper::getVarVal(TelemetryVar &var) const
-{
-  debug("IRSDKWrapper: getVarVal " << var.header->name);
-  if (data == NULL)
-  {
-    debug("no data available..");
     return false;
   }
-
-  int valueBytes = irsdk_VarTypeBytes[var.header->type] * var.header->count;
-  memcpy(var.value, data + var.header->offset, valueBytes);
-  return true;
 }

@@ -3,9 +3,9 @@
 
   @namespace
   @constant
-  @example var IrSdkConsts = require('node-irsdk').getInstance().Consts
+  @example const IrSdkConsts = require('iracing-sdk-js').getInstance().Consts
  */
-var IrSdkConsts = {
+const IrSdkConsts = {
   /**
     Available command messages.
     @enum
@@ -28,6 +28,8 @@ var IrSdkConsts = {
     /** Reload textures, args: ReloadTexturesMode, carIdx, unused */
     ReloadTextures: 7,
     /** Chat commands, args: ChatCommand, subCommand, unused */
+    ChatCommand: 8,
+    /** Legacy spelling of ChatCommand */
     ChatComand: 8,
     /** Pit commands, args: PitCommand, parameter */
     PitCommand: 9,
@@ -37,6 +39,8 @@ var IrSdkConsts = {
     FFBCommand: 11,
     /** Search by timestamp, args: sessionNum, sessionTimeMS (high, low) */
     ReplaySearchSessionTime: 12,
+    /** Screenshot and video commands, args: VideoCaptureMode */
+    VideoCapture: 13,
   },
   /** Camera state
     Camera state is bitfield; use these values to compose a new state.
@@ -133,6 +137,17 @@ var IrSdkConsts = {
     ClearFR: 10,
     /** Disable refueling  */
     ClearFuel: 11,
+    /** Select tire compound by index */
+    TC: 12,
+  },
+  /** @enum */
+  VideoCaptureMode: {
+    TriggerScreenShot: 0,
+    StartVideoCapture: 1,
+    EndVideoCapture: 2,
+    ToggleVideoCapture: 3,
+    ShowVideoTimer: 4,
+    HideVideoTimer: 5,
   },
   /** @enum */
   TelemCommand: {

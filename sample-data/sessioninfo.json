@@ -1,7 +1,9 @@
 {
-  "timestamp": "2025-09-17T22:39:38.501Z",
+  "timestamp": "2026-12-15T04:25:15.227Z",
   "data": {
     "WeekendInfo": {
+      "Encoding": "UTF8",
+      "Locale": "en-US",
       "TrackName": "virginia 2022 full",
       "TrackID": 465,
       "TrackLength": "5.2169 km",
@@ -16,32 +18,33 @@
       "TrackLatitude": "36.568814 m",
       "TrackLongitude": "-79.206660 m",
       "TrackNorthOffset": "4.2700 rad",
-      "TrackNumTurns": 20,
+      "TrackNumTurns": 18,
       "TrackPitSpeedLimit": "60.00 kph",
-      "TrackPaceSpeed": "23.61 kph",
+      "TrackPaceSpeed": "85.00 kph",
       "TrackNumPitStalls": 27,
       "TrackType": "road course",
       "TrackDirection": "neutral",
       "TrackWeatherType": "Realistic",
       "TrackSkies": "Dynamic",
-      "TrackSurfaceTemp": "23.49 C",
-      "TrackSurfaceTempCrew": "22.22 C",
-      "TrackAirTemp": "20.49 C",
-      "TrackAirPressure": "29.14 Hg",
+      "TrackSurfaceTemp": "22.07 C",
+      "TrackSurfaceTempCrew": "16.67 C",
+      "TrackAirTemp": "19.07 C",
+      "TrackAirPressure": "29.05 Hg",
       "TrackAirDensity": "1.16 kg/m^3",
-      "TrackWindVel": "4.80 m/s",
-      "TrackWindDir": "3.26 rad",
-      "TrackRelativeHumidity": "97 %",
+      "TrackWindVel": "8.17 m/s",
+      "TrackWindDir": "3.61 rad",
+      "TrackRelativeHumidity": "81 %",
       "TrackFogLevel": "0 %",
-      "TrackPrecipitation": "58 %",
+      "TrackPrecipitation": "76 %",
       "TrackCleanup": 0,
       "TrackDynamicTrack": 1,
-      "TrackVersion": "2025.09.05.02",
+      "TrackVersion": "2026.12.01.01",
       "SeriesID": 0,
       "SeasonID": 0,
       "SessionID": 0,
       "SubSessionID": 0,
       "LeagueID": 0,
+      "LeagueSeasonID": 0,
       "Official": 0,
       "RaceWeek": 0,
       "EventType": "Test",
@@ -55,10 +58,11 @@
       "NumCarClasses": 1,
       "NumCarTypes": 1,
       "HeatRacing": 0,
+      "AltAssetTag": null,
       "BuildType": "Release",
       "BuildTarget": "Members",
-      "BuildVersion": "2025.09.12.01",
-      "RaceFarm": null,
+      "BuildVersion": "2026.12.08.01",
+      "RaceFarm": "",
       "WeekendOptions": {
         "NumStarters": 0,
         "StartingGrid": "single file",
@@ -75,7 +79,7 @@
         "RelativeHumidity": "45 %",
         "FogLevel": "0 %",
         "TimeOfDay": "3:16 pm",
-        "Date": "2025-05-15T00:00:00.000Z",
+        "Date": "2025-05-15",
         "EarthRotationSpeedupFactor": 1,
         "Unofficial": 1,
         "CommercialMode": "consumer",
@@ -86,11 +90,13 @@
         "HardcoreLevel": 1,
         "NumJokerLaps": 0,
         "IncidentLimit": "unlimited",
+        "IncidentWarningInitialLimit": "unlimited",
+        "IncidentWarningSubsequentLimit": "unlimited",
         "FastRepairsLimit": "unlimited",
         "GreenWhiteCheckeredLimit": 0
       },
       "TelemetryOptions": {
-        "TelemetryDiskFile": "C /Users/friss/Documents/iRacing/telemetry/chevyvettez06rgt3_virginia 2022 full 2025-09-17 18-39-18.ibt"
+        "TelemetryDiskFile": ""
       }
     },
     "SessionInfo": {
@@ -102,7 +108,7 @@
           "SessionTime": "unlimited",
           "SessionNumLapsToAvg": 0,
           "SessionType": "Offline Testing",
-          "SessionTrackRubberState": "moderately low usage",
+          "SessionTrackRubberState": "moderate usage",
           "SessionName": "TESTING",
           "SessionSubType": null,
           "SessionSkipped": 0,
@@ -820,7 +826,7 @@
     },
     "DriverInfo": {
       "DriverCarIdx": 0,
-      "DriverUserID": 697587,
+      "DriverUserID": 0,
       "PaceCarIdx": -1,
       "DriverIsAdmin": 1,
       "DriverHeadPosX": -0.105,
@@ -843,10 +849,10 @@
       "DriverCarSLShiftRPM": 7700,
       "DriverCarSLLastRPM": 7600,
       "DriverCarSLBlinkRPM": 7950,
-      "DriverCarVersion": "2025.09.08.01",
+      "DriverCarVersion": "2026.12.03.02",
       "DriverPitTrkPct": 0.990978,
-      "DriverCarEstLapTime": 113.4305,
-      "DriverSetupName": "baseline.sto",
+      "DriverCarEstLapTime": 116.4489,
+      "DriverSetupName": "example",
       "DriverSetupIsModified": 0,
       "DriverSetupLoadTypeName": "baseline",
       "DriverSetupPassedTech": 1,
@@ -865,12 +871,12 @@
       "Drivers": [
         {
           "CarIdx": 0,
-          "UserName": "Zachary Friss",
+          "UserName": "Driver 1",
           "AbbrevName": null,
           "Initials": null,
-          "UserID": 697587,
+          "UserID": 0,
           "TeamID": 0,
-          "TeamName": "Zachary Friss",
+          "TeamName": "Team 1",
           "CarNumber": "64",
           "CarNumberRaw": 64,
           "CarPath": "chevyvettez06rgt3",
@@ -882,9 +888,9 @@
           "CarScreenName": "Chevrolet Corvette Z06 GT3.R",
           "CarScreenNameShort": "Corvette GT3.R",
           "CarCfg": -1,
-          "CarCfgName": null,
-          "CarCfgCustomPaintExt": null,
-          "CarClassShortName": null,
+          "CarCfgName": "",
+          "CarCfgCustomPaintExt": "",
+          "CarClassShortName": "",
           "CarClassRelSpeed": 0,
           "CarClassLicenseLevel": 0,
           "CarClassMaxFuelPct": "1.000 %",
@@ -892,12 +898,12 @@
           "CarClassPowerAdjust": "0.000 %",
           "CarClassDryTireSetLimit": "0 %",
           "CarClassColor": 16777215,
-          "CarClassEstLapTime": 113.4305,
-          "IRating": 1,
-          "LicLevel": 1,
-          "LicSubLevel": 1,
-          "LicString": "R 0.01",
-          "LicColor": "0xundefined",
+          "CarClassEstLapTime": 116.4489,
+          "IRating": 0,
+          "LicLevel": 0,
+          "LicSubLevel": 0,
+          "LicString": "",
+          "LicColor": "",
           "IsSpectator": 0,
           "CarDesignStr": "10,FFFFFF,FF7A59,33475B",
           "HelmetDesignStr": "7,ffffff,ff7a59,33475b",
@@ -972,10 +978,10 @@
           "TreadRemaining": "100%, 100%, 100%"
         },
         "AeroBalanceCalc": {
-          "FrontRhAtSpeed": "41 mm",
-          "RearRhAtSpeed": "47 mm",
-          "RearWingAngle": "9.5 degrees",
-          "FrontDownforce": "39.6%"
+          "FrontRhAtSpeed": "38 mm",
+          "RearRhAtSpeed": "46 mm",
+          "RearWingAngle": "9.5°",
+          "FrontDownforce": "41.2%"
         }
       },
       "Chassis": {
@@ -985,54 +991,54 @@
           "BrakePedalRatio": 4.67,
           "BrakePads": "Medium friction",
           "FWtdist": "44.3%",
-          "CenterFrontSplitterHeight": "52.3 mm"
+          "FrontSplitterHeight": "52.2 mm"
         },
         "LeftFront": {
-          "CornerWeight": "3163 N",
-          "RideHeight": "51.0 mm",
-          "BumpRubberGap": "15 mm",
+          "CornerWeight": "3169 N",
+          "RideHeight": "50.9 mm",
+          "BumpRubberGap": "16 mm",
           "SpringRate": "120 N/mm",
-          "Camber": "-4.0 deg"
+          "Camber": "-4.0°"
         },
         "LeftRear": {
-          "CornerWeight": "3972 N",
+          "CornerWeight": "3981 N",
           "RideHeight": "58.0 mm",
-          "BumpRubberGap": "40 mm",
+          "BumpRubberGap": "41 mm",
           "SpringRate": "325 N/mm",
-          "Camber": "-3.3 deg",
+          "Camber": "-3.3°",
           "ToeIn": "+1.5 mm"
         },
         "Rear": {
           "FuelLevel": "52.0 L",
           "ArbBlades": 2,
-          "RearWingAngle": "9.5 degrees"
+          "RearWingAngle": "9.5°"
         },
         "InCarAdjustments": {
-          "BrakePressureBias": "55.2%",
+          "BrakePressureBias": "56.0%",
           "AbsSetting": "3 (ABS)",
-          "TcSetting": "3 (T/C)",
+          "TcSetting": "3 (TC)",
           "DashDisplayPage": "Race",
           "CrossWeight": "50.0%"
         },
         "RightFront": {
-          "CornerWeight": "3163 N",
-          "RideHeight": "51.0 mm",
-          "BumpRubberGap": "15 mm",
+          "CornerWeight": "3169 N",
+          "RideHeight": "50.9 mm",
+          "BumpRubberGap": "16 mm",
           "SpringRate": "120 N/mm",
-          "Camber": "-4.0 deg"
+          "Camber": "-4.0°"
         },
         "RightRear": {
-          "CornerWeight": "3972 N",
+          "CornerWeight": "3981 N",
           "RideHeight": "58.0 mm",
-          "BumpRubberGap": "40 mm",
+          "BumpRubberGap": "41 mm",
           "SpringRate": "325 N/mm",
-          "Camber": "-3.3 deg",
+          "Camber": "-3.3°",
           "ToeIn": "+1.5 mm"
         },
         "GearsDifferential": {
           "GearStack": "FIA",
           "FrictionFaces": 8,
-          "DiffPreload": "100 Nm"
+          "DiffPreload": "120 Nm"
         }
       },
       "Dampers": {

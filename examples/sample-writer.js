@@ -1,64 +1,72 @@
-const irsdk = require('../');
-const fs = require('fs');
+const { once } = require('node:events');
+const { writeFile } = require('node:fs/promises');
+const sdk = require('..');
 
-// kill the process when enough is done..
-const done = (function () {
-  var tasks = [];
-  var totalTasks = 3;
-
-  return function (taskName) {
-    tasks.push(taskName);
-    if (tasks.length >= totalTasks) {
-      console.log();
-      console.log('checks done', new Date());
-      process.exit();
+// Keep the shape of the SDK output without publishing account details.
+function anonymize({ DriverInfo, WeekendInfo, RadioInfo }) {
+  DriverInfo.DriverUserID = 0;
+  DriverInfo.DriverSetupName = 'example';
+  for (const [index, driver] of DriverInfo.Drivers.entries()) {
+    Object.assign(driver, {
+      UserName: `Driver ${index + 1}`,
+      AbbrevName: null,
+      Initials: null,
+      UserID: index,
+      TeamID: index,
+      TeamName: `Team ${index + 1}`,
+      IRating: 0,
+      LicLevel: 0,
+      LicSubLevel: 0,
+      LicString: '',
+      LicColor: '',
+    });
+  }
+  WeekendInfo.SessionID = 0;
+  WeekendInfo.SubSessionID = 0;
+  WeekendInfo.TelemetryOptions.TelemetryDiskFile = '';
+  for (const radio of RadioInfo.Radios) {
+    for (const frequency of radio.Frequencies) {
+      if (!frequency.FrequencyName.startsWith('@')) {
+        frequency.FrequencyName = 'Example';
+      }
     }
-  };
-})();
+  }
+}
 
-irsdk.init({
-  telemetryUpdateInterval: 100,
-  sessionInfoUpdateInterval: 100,
-});
-
-const iracing = irsdk.getInstance();
-
-console.log('waiting for iRacing...');
-
-iracing.on('Connected', function () {
-  console.log('connected to iRacing..');
-});
-
-iracing.on('Disconnected', function () {
-  console.log('iRacing shut down.\n');
-});
-
-iracing.once('TelemetryDescription', function (data) {
-  console.log('got TelemetryDescription');
-  const fileName = './sample-data/telemetry-desc.json';
-
-  fs.writeFile(fileName, JSON.stringify(data, null, 2), function (err) {
-    if (err) throw err;
-    done('TelemetryDescription');
+async function main() {
+  const iracing = sdk.init({
+    telemetryUpdateInterval: 100,
+    sessionInfoUpdateInterval: 100,
   });
-});
+  try {
+    const signal = AbortSignal.timeout(15000);
+    const [[description], [telemetry], [session]] = await Promise.all(
+      ['TelemetryDescription', 'Telemetry', 'SessionInfo'].map((event) =>
+        once(iracing, event, { signal })
+      )
+    );
+    anonymize(session.data);
+    telemetry.values.SessionUniqueID = 0;
+    const samples = {
+      'telemetry-desc': description,
+      telemetry,
+      sessioninfo: session,
+    };
+    for (const [name, sample] of Object.entries(samples)) {
+      await writeFile(
+        `sample-data/${name}.json`,
+        JSON.stringify(sample, null, 2)
+      );
+    }
+    console.log(
+      `Wrote ${Object.keys(description).length} telemetry fields and session data.`
+    );
+  } finally {
+    iracing.stop();
+  }
+}
 
-iracing.once('Telemetry', function (data) {
-  console.log('got Telemetry');
-  const fileName = './sample-data/telemetry.json';
-
-  fs.writeFile(fileName, JSON.stringify(data, null, 2), function (err) {
-    if (err) throw err;
-    done('Telemetry');
-  });
-});
-
-iracing.once('SessionInfo', function (data) {
-  console.log('got SessionInfo');
-  const jsonFileName = './sample-data/sessioninfo.json';
-
-  fs.writeFile(jsonFileName, JSON.stringify(data, null, 2), function (err) {
-    if (err) throw err;
-    done('SessionInfo');
-  });
+main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
 });

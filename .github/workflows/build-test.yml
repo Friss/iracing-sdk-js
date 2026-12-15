@@ -1,27 +1,46 @@
 name: Node.js CI
 
-on: [push]
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
 
 jobs:
-  build:
-    runs-on: windows-latest
-
+  linux-shared-memory:
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: Use Node.js 21.x
-        uses: actions/setup-node@v3
-        with:
-          node-version: '21.x'
-      - name: Use Python 3.12
-        uses: actions/setup-python@v4
-        with:
-          python-version: 3.12
-        env:
-          PYTHON_VERSION: 3.12
-      - name: Set Windows Env
-        if: runner.os == 'Windows'
+      - uses: actions/checkout@v7
+      - name: Verify shared memory is unmapped on close
         run: |
-          echo 'GYP_MSVS_VERSION=2015' >> $Env:GITHUB_ENV
-          echo 'GYP_MSVS_OVERRIDE_PATH=C:\\Dummy' >> $Env:GITHUB_ENV
-      - run: yarn --frozen-lockfile
-      - run: yarn test
+          g++ -std=c++17 test/shared-memory-linux.cpp src/cpp/platform/platform.cpp -pthread -lrt -o shared-memory-test
+          ./shared-memory-test
+
+  build:
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Node 22 bundles node-gyp 11, which cannot detect Visual Studio 2026.
+          - node: 22
+            runner: windows-2022
+          - node: 24
+            runner: windows-latest
+          - node: 26
+            runner: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: npm ci
+      - run: npm test
+      - run: npm pack --dry-run

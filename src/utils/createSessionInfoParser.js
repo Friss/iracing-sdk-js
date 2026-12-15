@@ -1,28 +1,22 @@
-/** Default parser used for SessionInfo YAML
-  Fixes TeamName issue, uses js-yaml for actual parsing
-  @private
-  @param {string} sessionInfoStr raw session info YAML string
-  @returns {Object} parsed session info or falsy
-*/
-function createSessionInfoParser() {
-  const yaml = require("js-yaml");
+const { load } = require('js-yaml');
 
-  return function (sessionInfoStr) {
-    const fixedYamlStr = sessionInfoStr.replace(
-      /TeamName: ([^\n]+)/g,
-      function (match, p1) {
-        if (
-          (p1[0] === '"' && p1[p1.length - 1] === '"') ||
-          (p1[0] === "'" && p1[p1.length - 1] === "'")
-        ) {
-          return match; // skip if quoted already
-        } else {
-          // 2nd replace is unnecessary atm but its here just in case
-          return "TeamName: '" + p1.replace(/'/g, "''") + "'";
-        }
+// Legacy sessions can contain unquoted team names with YAML punctuation.
+// Only rewrite whole TeamName fields. Keep quoted UTF-8 session data intact.
+const teamName = /^([ \t]*(?:-[ \t]+)?TeamName:[ \t]+)([^\r\n]+)$/gm;
+
+function createSessionInfoParser() {
+  return function parseSessionInfo(text) {
+    const yaml = text.replace(teamName, (line, prefix, value) => {
+      const name = value.trimEnd();
+      if (
+        (name.startsWith('"') && name.endsWith('"')) ||
+        (name.startsWith("'") && name.endsWith("'"))
+      ) {
+        return line;
       }
-    );
-    return yaml.load(fixedYamlStr);
+      return prefix + "'" + name.replaceAll("'", "''") + "'";
+    });
+    return load(yaml);
   };
 }
 

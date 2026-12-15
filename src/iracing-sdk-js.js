@@ -22,18 +22,9 @@ let instance;
   * // look for telemetry updates only once per 100 ms
   * const iracing = irsdk.init({telemetryUpdateInterval: 100})
 */
-var init = (module.exports.init = function (opts) {
-  if (!instance) {
-    instance = new JsIrSdk(
-      IrSdkNodeWrapper,
-      Object.assign(
-        {
-          telemetryUpdateInterval: 0,
-          sessionInfoUpdateInterval: 0,
-        },
-        opts
-      )
-    );
+const init = (module.exports.init = function (opts) {
+  if (!instance || instance.stopped) {
+    instance = new JsIrSdk(IrSdkNodeWrapper, opts ?? {});
   }
   return instance;
 });
