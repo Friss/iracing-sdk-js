@@ -16,14 +16,15 @@ jobs:
     runs-on: windows-latest
     permissions:
       contents: read
+      # npm exchanges this workflow's OIDC identity for a short-lived credential.
       id-token: write
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-          registry-url: 'https://registry.npmjs.org'
           package-manager-cache: false
-      - run: npm publish --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Publish to npm with OIDC
+        run: npm publish --access public --registry=https://registry.npmjs.org/

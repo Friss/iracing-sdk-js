@@ -27,7 +27,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/Friss/iracing-sdk-js"
+    "url": "git+https://github.com/Friss/iracing-sdk-js.git"
   },
   "engines": {
     "node": ">=22.9.0"

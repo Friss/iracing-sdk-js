@@ -762,6 +762,12 @@ Run `npm ci` in the checkout to install the locked dependencies and build the na
 * `npm run write-samples` refreshes the sample JSON with live data and replaces driver names and account identifiers. Review the output before sharing.
 * `npm run prepare-release` runs the offline checks, live smoke test, sample refresh, type checks against the new samples, dependency audit and package preview. Use a private Test Drive. This command does not publish or tag a release.
 
+## Publishing
+
+Creating a GitHub Release triggers `.github/workflows/npm-publish.yml`. After CI passes, the publish job uses [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) with GitHub Actions OIDC. Merging a PR or pushing a tag alone does not publish.
+
+In the npm package settings, authorize the GitHub repository `Friss/iracing-sdk-js` and workflow filename `npm-publish.yml`. Leave the environment empty and allow direct `npm publish`. No npm token is required.
+
 ## License
 
 Released under the [MIT License](https://github.com/friss/iracing-sdk-js/blob/main/LICENSE).
