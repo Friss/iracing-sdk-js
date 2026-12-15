@@ -1,17 +1,28 @@
 name: Node.js CI
 
-on: [push, pull_request, workflow_call]
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
 
 permissions:
   contents: read
 
 jobs:
   build:
-    runs-on: windows-latest
+    runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
-        node: [22, 24, 26]
+        include:
+          # Node 22 bundles node-gyp 11, which cannot detect Visual Studio 2026.
+          - node: 22
+            runner: windows-2022
+          - node: 24
+            runner: windows-latest
+          - node: 26
+            runner: windows-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
