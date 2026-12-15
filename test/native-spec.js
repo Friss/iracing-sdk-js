@@ -127,6 +127,56 @@ it('reads the buffer published by SDK 1.20 even when another tick is higher', ()
   assert.equal(readSnapshot(bytes).values.Marker, 'A');
 });
 
+// A three-slot ring with a distinct marker in each row, like a live mapping.
+function ring(tick) {
+  const bytes = snapshot();
+  const size = bytes.readInt32LE(36);
+  const first = bytes.readInt32LE(52);
+  const result = Buffer.concat([bytes, Buffer.alloc(size)]);
+  result.writeInt32LE(3, 32);
+  result.writeInt32LE(tick, 40);
+  result[44] = tick % 3;
+  for (let n = tick - 2; n <= tick; n++) {
+    const index = n % 3;
+    const slot = 48 + index * 16;
+    const offset = first + size * index;
+    result.writeInt32LE(n, slot);
+    result.writeInt32LE(offset, slot + 4);
+    result.writeInt32LE(n, slot + 8);
+    result[offset] = 65 + n;
+  }
+  return result;
+}
+
+it('recovers complete rows across wraparound without duplicating old ticks', () => {
+  const latest = ring(6);
+  for (const [previous, expected] of [
+    [5, []],
+    [4, ['F']],
+    [3, ['E', 'F']],
+    [2, ['E', 'F']], // tick 3 was overwritten
+    [9, []], // session restarted
+  ]) {
+    const { recovered, values } = readSnapshot(latest, ring(previous));
+    assert.deepEqual(recovered.map((row) => row.Marker), expected);
+    assert.equal(values.Marker, 'G');
+  }
+});
+
+it('skips unsafe history and still returns the latest published row', () => {
+  for (const [offset, value] of [
+    [72, 7], // write in progress
+    [68, -1], // invalid row offset
+    [64, 8], // wrong tick
+  ]) {
+    const latest = ring(6);
+    latest.writeInt32LE(value, offset);
+    const { recovered, values } = readSnapshot(latest, ring(3));
+    assert.deepEqual(recovered.map((row) => row.Marker), ['F']);
+    assert.equal(values.Marker, 'G');
+  }
+});
+
 it('rejects an in-progress write, inconsistent publication or invalid index', () => {
   for (const [offset, value] of [
     [72, 6],

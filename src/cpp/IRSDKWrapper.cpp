@@ -104,8 +104,27 @@ namespace NodeIrSdk
     return true;
   }
 
-  bool Reader::updateTelemetry(MemoryView view)
+  static bool copyRow(MemoryView view, const irsdk_header &h, int index, std::vector<char> &row)
   {
+    const auto &buf = h.varBuf[index];
+    if (!view.contains(buf.bufOffset, h.bufLen))
+      return false;
+
+    row.resize(h.bufLen);
+    std::atomic_thread_fence(std::memory_order_acq_rel);
+    std::memcpy(row.data(), view.bytes + buf.bufOffset, row.size());
+    std::atomic_thread_fence(std::memory_order_acq_rel);
+    // The completed tick stays unchanged while the producer overwrites
+    // this row. The begin marker changes before the first byte is written.
+    const auto after = readHeader(view);
+    const auto &check = after.varBuf[index];
+    return (after.status & irsdk_stConnected) && check.tickCount == buf.tickCount &&
+           check.tickCountBegin == buf.tickCountBegin;
+  }
+
+  bool Reader::updateTelemetry(MemoryView view, bool recover)
+  {
+    count = 0;
     if (!view.contains(0, sizeof(irsdk_header)))
       return false;
 
@@ -135,24 +154,34 @@ namespace NodeIrSdk
       if (buf.tickCount == -1 || lastTick == buf.tickCount || !view.contains(buf.bufOffset, h.bufLen))
         return false;
 
-      if (variables.size() != static_cast<size_t>(h.numVars) || headerOffset != h.varHeaderOffset ||
-          row.size() != static_cast<size_t>(h.bufLen) || (lastTick && buf.tickCount < *lastTick))
-      {
-        if (!readHeaders(view, h))
-          return false;
-        row.resize(h.bufLen);
-      }
+      const bool changed = variables.size() != static_cast<size_t>(h.numVars) ||
+                           headerOffset != h.varHeaderOffset ||
+                           rows.front().size() != static_cast<size_t>(h.bufLen) ||
+                           (lastTick && buf.tickCount < *lastTick);
+      if (changed && !readHeaders(view, h))
+        return false;
 
-      std::atomic_thread_fence(std::memory_order_acq_rel);
-      std::memcpy(row.data(), view.bytes + buf.bufOffset, row.size());
-      std::atomic_thread_fence(std::memory_order_acq_rel);
-      // The completed tick stays unchanged while the producer overwrites
-      // this row. The begin marker changes before the first byte is written.
-      const auto after = readHeader(view);
-      const auto &check = after.varBuf[latest];
-      if ((after.status & irsdk_stConnected) && check.tickCount == buf.tickCount &&
-          check.tickCountBegin == buf.tickCountBegin)
+      // A Windows timer can wake after two publications. Copy retained rows
+      // oldest first, bounded by the ring and the published tick. Never
+      // follow a future tick or a slot the producer is already reusing.
+      size_t copied = 0;
+      if (recover && !legacy && !changed && lastTick && buf.tickCount > *lastTick + 1LL)
       {
+        for (int age = h.numBuf - 1; age > 0; --age)
+        {
+          const auto tick = static_cast<long long>(buf.tickCount) - age;
+          if (tick <= *lastTick)
+            continue;
+          const int index = (latest + h.numBuf - age) % h.numBuf;
+          const auto &prior = h.varBuf[index];
+          if (prior.tickCount == tick && prior.tickCountBegin == tick &&
+              copyRow(view, h, index, rows.at(copied)))
+            ++copied;
+        }
+      }
+      if (copyRow(view, h, latest, rows.at(copied)))
+      {
+        count = copied + 1;
         lastTick = buf.tickCount;
         return true;
       }

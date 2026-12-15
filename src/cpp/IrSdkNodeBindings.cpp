@@ -39,7 +39,7 @@ namespace NodeIrSdk
       broadcastCmd(args[0], args[1], args[2]);
   }
 
-  // Read one standalone SDK snapshot without touching the live connection.
+  // An optional preceding snapshot simulates two polls of the same mapping.
   static Object readSnapshot(const CallbackInfo &info)
   {
     const auto env = info.Env();
@@ -48,11 +48,24 @@ namespace NodeIrSdk
     const auto bytes = info[0].As<Buffer<char>>();
     const MemoryView view{bytes.Data(), bytes.Length()};
     Reader reader;
-    if (!reader.updateTelemetry(view) || !reader.updateSessionInfo(view))
+    if (info[1].IsBuffer())
+    {
+      const auto prev = info[1].As<Buffer<char>>();
+      if (!reader.updateTelemetry({prev.Data(), prev.Length()}))
+        throw RangeError::New(env, "Invalid preceding iRacing snapshot");
+    }
+    if (!reader.updateTelemetry(view, true) || !reader.updateSessionInfo(view))
       throw RangeError::New(env, "Invalid or incomplete iRacing snapshot");
 
     auto result = Object::New(env);
-    result.Set("values", telemetryValues(env, reader));
+    result.Set("values", telemetryValues(env, reader, reader.frameCount() - 1));
+    if (info[1].IsBuffer())
+    {
+      auto recovered = Array::New(env);
+      for (uint32_t i = 0; i + 1 < reader.frameCount(); ++i)
+        recovered.Set(i, telemetryValues(env, reader, i));
+      result.Set("recovered", recovered);
+    }
     result.Set("description", telemetryDescription(env, reader));
     result.Set("sessionInfo", sessionBytes(env, reader));
     return result;
@@ -82,10 +95,11 @@ namespace NodeIrSdk
       return sessionBytes(info.Env(), sdk->reader);
     }));
     exports.Set("updateTelemetry", Function::New(env, [sdk](const CallbackInfo &info) {
-      return Boolean::New(info.Env(), sdk->reader.updateTelemetry(sdk->view()));
+      sdk->reader.updateTelemetry(sdk->view(), info[0].ToBoolean().Value());
+      return Number::New(info.Env(), static_cast<double>(sdk->reader.frameCount()));
     }));
     exports.Set("getTelemetry", Function::New(env, [sdk](const CallbackInfo &info) {
-      return telemetryValues(info.Env(), sdk->reader);
+      return telemetryValues(info.Env(), sdk->reader, info[0].ToNumber().Uint32Value());
     }));
     exports.Set("getTelemetryDescription", Function::New(env, [sdk](const CallbackInfo &info) {
       return telemetryDescription(info.Env(), sdk->reader);

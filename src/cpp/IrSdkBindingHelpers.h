@@ -5,6 +5,6 @@
 
 namespace NodeIrSdk
 {
-  Napi::Object telemetryValues(Napi::Env env, const Reader &reader);
+  Napi::Object telemetryValues(Napi::Env env, const Reader &reader, size_t index);
   Napi::Object telemetryDescription(Napi::Env env, const Reader &reader);
 }

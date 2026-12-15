@@ -43,6 +43,47 @@ describe('JsIrSdk', function () {
     assert.strictEqual(sdk.telemetryDescription, null);
   });
 
+  it('delivers retained ticks in order only at fast polling intervals', (t) => {
+    t.mock.timers.enable();
+    for (const interval of [1, 10]) {
+      const sdk = new JsIrSdk(
+        {
+          ...IrSdkWrapper,
+          isConnected: () => true,
+          updateTelemetry: (recover) => (recover ? 3 : 1),
+          getTelemetry: (index) => ({
+            SessionTick: interval === 1 ? 5 + index : 7,
+          }),
+        },
+        { telemetryUpdateInterval: interval, sessionInfoUpdateInterval: 100 }
+      );
+      const ticks = [];
+      sdk.on('Telemetry', ({ values }) => ticks.push(values.SessionTick));
+      t.mock.timers.tick(interval);
+      assert.deepStrictEqual(ticks, interval === 1 ? [5, 6, 7] : [7]);
+      assert.strictEqual(sdk.telemetry.values.SessionTick, 7);
+      sdk.stop();
+    }
+  });
+
+  it('stops reading retained frames when a listener stops the SDK', (t) => {
+    t.mock.timers.enable();
+    const getTelemetry = t.mock.fn(() => ({}));
+    const sdk = new JsIrSdk(
+      {
+        ...IrSdkWrapper,
+        isConnected: () => true,
+        updateTelemetry: () => 3,
+        getTelemetry,
+      },
+      { telemetryUpdateInterval: 1, sessionInfoUpdateInterval: 100 }
+    );
+    sdk.once('Telemetry', () => sdk.stop());
+    t.mock.timers.tick(1);
+    assert.strictEqual(getTelemetry.mock.callCount(), 1);
+    assert.strictEqual(sdk.telemetry, null);
+  });
+
   it('preserves legacy team names and clears session data on disconnect', (t) => {
     t.mock.timers.enable();
     const isConnected = t.mock.fn(() => true);

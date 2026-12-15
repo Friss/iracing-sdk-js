@@ -61,12 +61,9 @@ class JsIrSdk extends EventEmitter {
         this.startTimeoutId = setTimeout(this.startPolling, 10000);
         return;
       }
-      this.telemetryIntervalId = setInterval(() => {
-        this.checkConnection();
-        if (!this.connected || !IrSdkWrapper.updateTelemetry()) return;
-
+      const emitFrame = (index) => {
         const timestamp = new Date();
-        const values = IrSdkWrapper.getTelemetry();
+        const values = IrSdkWrapper.getTelemetry(index);
         this.telemetry = { timestamp, values };
         if (!this.telemetryDescription) {
           this.telemetryDescription = IrSdkWrapper.getTelemetryDescription();
@@ -90,7 +87,16 @@ class JsIrSdk extends EventEmitter {
           @example iracing.on('Telemetry', evt => console.log(evt.values.RPM))
         */
         this.emit('update', { type: 'Telemetry', data: values, timestamp });
-      }, opts.telemetryUpdateInterval ?? 0);
+      };
+
+      const interval = opts.telemetryUpdateInterval ?? 0;
+      this.telemetryIntervalId = setInterval(() => {
+        this.checkConnection();
+        if (!this.connected) return;
+        // Slower polling deliberately samples only the latest frame.
+        const count = IrSdkWrapper.updateTelemetry(interval <= 1);
+        for (let i = 0; i < count && this.connected; ++i) emitFrame(i);
+      }, interval);
 
       this.sessionInfoIntervalId = setInterval(() => {
         this.checkConnection();

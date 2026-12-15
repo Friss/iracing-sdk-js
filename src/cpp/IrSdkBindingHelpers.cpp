@@ -263,12 +263,14 @@ namespace NodeIrSdk
     }
   }
 
-  Napi::Object telemetryValues(Napi::Env env, const Reader &reader)
+  Napi::Object telemetryValues(Napi::Env env, const Reader &reader, size_t index)
   {
+    if (index >= reader.frameCount())
+      throw Napi::RangeError::New(env, "Invalid telemetry frame index");
     auto values = Napi::Object::New(env);
     for (const auto &v : reader.headers())
     {
-      const char *start = reader.data() + v.offset;
+      const char *start = reader.data(index) + v.offset;
       const std::string_view unit(v.unit);
       if (v.count == 1)
         values.Set(v.name, convert(env, v.type, unit, start));

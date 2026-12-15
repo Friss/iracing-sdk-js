@@ -5,6 +5,7 @@ export = IrSdk;
 
 declare namespace IrSdk {
   export interface InitOptions<TSession = SessionInfoData> {
+    /** Poll interval in ms. At 0 (default) or 1, emit retained SDK frames in order. */
     telemetryUpdateInterval?: number;
     sessionInfoUpdateInterval?: number;
     sessionInfoParser?: (sessionInfo: string) => TSession;
