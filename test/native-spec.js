@@ -107,6 +107,53 @@ for (const count of [64, 72, 96]) {
   });
 }
 
+function publishedSnapshot() {
+  const bytes = snapshot();
+  // Buffer 0 has finished copying tick 5, but the producer is still
+  // publishing buffer 1 (tick 4) until it updates the header.
+  bytes.writeInt32LE(4, 40); // curBufTickCount
+  bytes[44] = 1; // curBuf
+  bytes.writeInt32LE(5, 56); // varBuf[0].tickCountBegin
+  bytes.writeInt32LE(4, 72); // varBuf[1].tickCountBegin
+  bytes.write('B', bytes.readInt32LE(68));
+  return bytes;
+}
+
+it('reads the buffer published by SDK 1.20 even when another tick is higher', () => {
+  const bytes = publishedSnapshot();
+  assert.equal(readSnapshot(bytes).values.Marker, 'B');
+  bytes.writeInt32LE(5, 40);
+  bytes[44] = 0;
+  assert.equal(readSnapshot(bytes).values.Marker, 'A');
+});
+
+it('rejects an in-progress write, inconsistent publication or invalid index', () => {
+  for (const [offset, value] of [
+    [72, 6],
+    [40, 5],
+    [44, 2],
+  ]) {
+    const bytes = publishedSnapshot();
+    bytes.writeInt32LE(value, offset);
+    assert.throws(() => readSnapshot(bytes), RangeError);
+  }
+});
+
+it('waits for the first published tick and accepts tick zero', () => {
+  const bytes = snapshot();
+  for (const offset of [40, 48, 56, 64, 72]) bytes.writeInt32LE(-1, offset);
+  assert.throws(() => readSnapshot(bytes), RangeError);
+  for (const offset of [40, 48, 56]) bytes.writeInt32LE(0, offset);
+  assert.equal(readSnapshot(bytes).values.Marker, 'A');
+});
+
+it('scans legacy buffers when SDK 1.20 fields are zero padding', () => {
+  const bytes = snapshot();
+  bytes.writeInt32LE(6, 64);
+  bytes.write('B', bytes.readInt32LE(68));
+  assert.equal(readSnapshot(bytes).values.Marker, 'B');
+});
+
 it('rejects truncated and inconsistent snapshot metadata', () => {
   assert.throws(() => readSnapshot(Buffer.alloc(12)), RangeError);
   for (const [offset, value] of [

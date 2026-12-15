@@ -8,6 +8,8 @@
 
 Tested with [iRacing 2027 Season 1](https://support.iracing.com/support/solutions/articles/31000180089-2027-season-1-initial-release-notes-2026-12-08-01-) (build `2026.12.08.01`) in a Windows Test Drive. The session reader accepts UTF-8 and falls back to Latin-1 for older data. Car arrays follow each variable's reported count. Use `values.CarIdxLap.length` or `telemetryDescription.CarIdxLap.count` instead of assuming 64 cars.
 
+The native reader uses iRacing SDK 1.20's buffer index and tick counters to skip frames that the simulator is still writing. It also accepts older telemetry headers that leave these fields empty.
+
 ## Installing
 
 Use x64 Node.js 22.9 or later. Installation compiles the Node-API addon locally. On Windows, install Python and the **Desktop development with C++** workload in Visual Studio 2022 or Build Tools, including a Windows SDK. See the [node-gyp setup instructions](https://github.com/nodejs/node-gyp#on-windows).

@@ -1,10 +1,16 @@
 #include "IRSDKWrapper.h"
 #include <atomic>
+#include <cstddef>
 #include <utility>
 
 namespace NodeIrSdk
 {
   static_assert(sizeof(irsdk_header) == 112);
+  static_assert(offsetof(irsdk_header, curBufTickCount) == 40);
+  static_assert(offsetof(irsdk_header, curBuf) == 44);
+  static_assert(offsetof(irsdk_header, varBuf) == 48);
+  static_assert(sizeof(irsdk_varBuf) == 16);
+  static_assert(offsetof(irsdk_varBuf, tickCountBegin) == 8);
   static_assert(sizeof(irsdk_varHeader) == 144);
 
   bool IRSDKWrapper::startup()
@@ -100,22 +106,33 @@ namespace NodeIrSdk
 
   bool Reader::updateTelemetry(MemoryView view)
   {
-    if (!view.connected())
+    if (!view.contains(0, sizeof(irsdk_header)))
       return false;
 
     for (int attempt = 0; attempt < 2; ++attempt)
     {
       const auto h = readHeader(view);
-      if (h.numBuf <= 0 || h.numBuf > IRSDK_MAX_BUFS || h.bufLen <= 0)
+      if (!(h.status & irsdk_stConnected) || h.numBuf <= 0 || h.numBuf > IRSDK_MAX_BUFS ||
+          h.curBuf >= h.numBuf || h.bufLen <= 0)
         return false;
 
-      int latest = 0;
-      for (int i = 1; i < h.numBuf; ++i)
-        if (h.varBuf[i].tickCount > h.varBuf[latest].tickCount)
-          latest = i;
+      // SDK 1.20 reused zero padding without changing IRSDK_VER. Older
+      // mappings and disk recordings still need the highest completed tick.
+      int latest = h.curBuf;
+      bool legacy = h.curBufTickCount == 0 && h.curBuf == 0;
+      for (int i = 0; legacy && i < h.numBuf; ++i)
+        legacy = h.varBuf[i].tickCountBegin == 0;
+      if (legacy)
+      {
+        for (int i = 1; i < h.numBuf; ++i)
+          if (h.varBuf[i].tickCount > h.varBuf[latest].tickCount)
+            latest = i;
+      }
 
       const auto &buf = h.varBuf[latest];
-      if (lastTick == buf.tickCount || !view.contains(buf.bufOffset, h.bufLen))
+      if (!legacy && (h.curBufTickCount != buf.tickCount || buf.tickCountBegin != buf.tickCount))
+        continue;
+      if (buf.tickCount == -1 || lastTick == buf.tickCount || !view.contains(buf.bufOffset, h.bufLen))
         return false;
 
       if (variables.size() != static_cast<size_t>(h.numVars) || headerOffset != h.varHeaderOffset ||
@@ -126,11 +143,15 @@ namespace NodeIrSdk
         row.resize(h.bufLen);
       }
 
-      std::memcpy(row.data(), view.bytes + buf.bufOffset, row.size());
-      // Re-read the producer's tick after copying. If the writer caught up,
-      // choose the newest buffer again before retrying.
       std::atomic_thread_fence(std::memory_order_acq_rel);
-      if (readHeader(view).varBuf[latest].tickCount == buf.tickCount)
+      std::memcpy(row.data(), view.bytes + buf.bufOffset, row.size());
+      std::atomic_thread_fence(std::memory_order_acq_rel);
+      // The completed tick stays unchanged while the producer overwrites
+      // this row. The begin marker changes before the first byte is written.
+      const auto after = readHeader(view);
+      const auto &check = after.varBuf[latest];
+      if ((after.status & irsdk_stConnected) && check.tickCount == buf.tickCount &&
+          check.tickCountBegin == buf.tickCountBegin)
       {
         lastTick = buf.tickCount;
         return true;
