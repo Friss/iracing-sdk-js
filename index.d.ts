@@ -1,11 +1,13 @@
 /// <reference types="node" />
-import { EventEmitter } from 'events';
+import { EventEmitter } from 'node:events';
 
-declare module 'iracing-sdk-js' {
-  export interface InitOptions {
+export = IrSdk;
+
+declare namespace IrSdk {
+  export interface InitOptions<TSession = SessionInfoData> {
     telemetryUpdateInterval?: number;
     sessionInfoUpdateInterval?: number;
-    sessionInfoParser?: (sessionInfo: string) => SessionInfoData;
+    sessionInfoParser?: (sessionInfo: string) => TSession;
   }
 
   // String literal types for various enums
@@ -105,7 +107,7 @@ declare module 'iracing-sdk-js' {
     | 'LR2CarsRight';
 
   export type TrackWetness =
-    | 'UNKNOWN'
+    | 'Unknown'
     | 'Dry'
     | 'MostlyDry'
     | 'VeryLightlyWet'
@@ -133,38 +135,61 @@ declare module 'iracing-sdk-js' {
     | 'PitSpeedLimiter'
     | 'RevLimiterActive'
     | 'OilTempWarning'
-    | 'MandRepNeeded'
-    | 'OptRepNeeded';
+    | 'MandatoryRepairNeeded'
+    | 'OptionalRepairNeeded';
 
   export type PaceMode =
-    | 'PaceModeSingleFileStart'
-    | 'PaceModeDoubleFileStart'
+    | 'PaceModeSingleFile'
+    | 'PaceModeDoubleFile'
     | 'PaceModeSingleFileRestart'
     | 'PaceModeDoubleFileRestart'
     | 'PaceModeNotPacing';
 
   export type IncidentType =
-    | 'NoPenalty(0x)'
-    | 'OutOfControl(2x)'
-    | 'OffTrack(1x)'
-    | 'Contact(0x)'
-    | 'Contact(2x)'
-    | 'CarContact(0x)'
-    | 'CarContact(4x)';
+    `${'NoPenalty' | 'OutOfControl' | 'OffTrack' | 'OffTrackOngoing' | 'Contact' | 'CarContact'}(${0 | 1 | 2 | 4}x)`;
+
+  export type PaceFlag =
+    | 'PaceFlagsEndOfLine'
+    | 'PaceFlagsFreePass'
+    | 'PaceFlagsWavedAround';
+
+  export interface TelemetryVariable {
+    name: string;
+    desc: string;
+    unit: string;
+    count: number;
+    type: 'char' | 'bool' | 'int' | 'bitField' | 'float' | 'double';
+  }
+
+  export type TelemetryDescription = Partial<Record<string, TelemetryVariable>>;
+
+  export type PitServiceFlag =
+    | 'LFTireChange'
+    | 'RFTireChange'
+    | 'LRTireChange'
+    | 'RRTireChange'
+    | 'FuelFill'
+    | 'WindshieldTearoff'
+    | 'FastRepair';
+
+  export type TelemetryValue =
+    | boolean | number | string
+    | boolean[] | number[] | (string | number)[] | string[][];
+
 
   export interface TelemetryValues {
     // Session Data
     SessionTime: number;
     SessionTick: number;
     SessionNum: number;
-    SessionState: SessionState;
+    SessionState: SessionState | number;
     SessionUniqueID: number;
     SessionFlags: SessionFlag[];
 
     // Player Data
     PlayerCarPosition: number;
     PlayerCarClassPosition: number;
-    PlayerTrackSurface: TrackSurface;
+    PlayerTrackSurface: TrackSurface | number;
     PlayerCarIdx: number;
 
     // Controls Data
@@ -187,7 +212,7 @@ declare module 'iracing-sdk-js' {
     // Environment Data
     TrackTemp: number;
     AirTemp: number;
-    TrackWetness: TrackWetness;
+    TrackWetness: TrackWetness | number;
     WindVel: number;
     WindDir: number;
 
@@ -227,7 +252,7 @@ declare module 'iracing-sdk-js' {
     MemPageFaultSec: number;
     MemSoftPageFaultSec: number;
     PlayerCarClass: number;
-    PlayerTrackSurfaceMaterial: TrackSurfaceMaterial;
+    PlayerTrackSurfaceMaterial: TrackSurfaceMaterial | number;
     PlayerCarTeamIncidentCount: number;
     PlayerCarMyIncidentCount: number;
     PlayerCarDriverIncidentCount: number;
@@ -236,14 +261,14 @@ declare module 'iracing-sdk-js' {
     PlayerCarDryTireSetLimit: number;
     PlayerCarTowTime: number;
     PlayerCarInPitStall: boolean;
-    PlayerCarPitSvStatus: PitServiceStatus;
+    PlayerCarPitSvStatus: PitServiceStatus | number;
     PlayerTireCompound: number;
     PlayerFastRepairsUsed: number;
     CarIdxLap: number[];
     CarIdxLapCompleted: number[];
     CarIdxLapDistPct: number[];
-    CarIdxTrackSurface: TrackSurface[];
-    CarIdxTrackSurfaceMaterial: TrackSurfaceMaterial[];
+    CarIdxTrackSurface: (TrackSurface | number)[];
+    CarIdxTrackSurfaceMaterial: (TrackSurfaceMaterial | number)[];
     CarIdxOnPitRoad: boolean[];
     CarIdxPosition: number[];
     CarIdxClassPosition: number[];
@@ -258,10 +283,14 @@ declare module 'iracing-sdk-js' {
     CarIdxQualTireCompoundLocked: boolean[];
     CarIdxFastRepairsUsed: number[];
     CarIdxSessionFlags: SessionFlag[][];
-    PaceMode: PaceMode;
+    PaceMode: PaceMode | number;
+    PaceStartZoneEnabled?: boolean;
+    PaceFormUp?: boolean;
+    PaceMaintainSpeed?: boolean;
+    PaceSpeedSlowDown?: boolean;
     CarIdxPaceLine: number[];
     CarIdxPaceRow: number[];
-    CarIdxPaceFlags: string[][];
+    CarIdxPaceFlags: PaceFlag[][];
     OnPitRoad: boolean;
     CarIdxSteer: number[];
     CarIdxRPM: number[];
@@ -317,11 +346,11 @@ declare module 'iracing-sdk-js' {
     DCDriversSoFar: number;
     OkToReloadTextures: boolean;
     LoadNumTextures: boolean;
-    CarLeftRight: CarLeftRight;
+    CarLeftRight: CarLeftRight | number;
     PitsOpen: boolean;
     VidCapEnabled: boolean;
     VidCapActive: boolean;
-    PlayerIncidents: IncidentType;
+    PlayerIncidents: IncidentType | number;
     PitRepairLeft: number;
     PitOptRepairLeft: number;
     PitstopActive: boolean;
@@ -362,7 +391,7 @@ declare module 'iracing-sdk-js' {
     Shifter: number;
     EngineWarnings: EngineWarning[];
     FuelLevelPct: number;
-    PitSvFlags: string[];
+    PitSvFlags: PitServiceFlag[];
     PitSvLFP: number;
     PitSvRFP: number;
     PitSvLRP: number;
@@ -393,66 +422,66 @@ declare module 'iracing-sdk-js' {
     TireLR_RumblePitch: number;
     TireRR_RumblePitch: number;
     IsGarageVisible: boolean;
-    SteeringWheelTorque_ST: number[];
+    SteeringWheelTorque_ST?: number[];
     SteeringWheelTorque: number;
-    VelocityZ_ST: number[];
-    VelocityY_ST: number[];
-    VelocityX_ST: number[];
+    VelocityZ_ST?: number[];
+    VelocityY_ST?: number[];
+    VelocityX_ST?: number[];
     VelocityZ: number;
     VelocityY: number;
     VelocityX: number;
-    YawRate_ST: number[];
-    PitchRate_ST: number[];
-    RollRate_ST: number[];
+    YawRate_ST?: number[];
+    PitchRate_ST?: number[];
+    RollRate_ST?: number[];
     YawRate: number;
     PitchRate: number;
     RollRate: number;
-    VertAccel_ST: number[];
-    LatAccel_ST: number[];
-    LongAccel_ST: number[];
-    dcStarter: boolean;
-    dcPitSpeedLimiterToggle: boolean;
-    dcTractionControlToggle: boolean;
-    dcHeadlightFlash: boolean;
-    dcLowFuelAccept: boolean;
-    dpRFTireChange: number;
-    dpLFTireChange: number;
-    dpRRTireChange: number;
-    dpLRTireChange: number;
-    dpFuelFill: number;
-    dpFuelAutoFillEnabled: number;
-    dpFuelAutoFillActive: number;
-    dpWindshieldTearoff: number;
-    dpFuelAddKg: number;
-    dpFastRepair: number;
-    dcDashPage: number;
-    dcBrakeBias: number;
-    dpLFTireColdPress: number;
-    dpRFTireColdPress: number;
-    dpLRTireColdPress: number;
-    dpRRTireColdPress: number;
-    dcTractionControl: number;
-    dcABS: number;
-    dcToggleWindshieldWipers: boolean;
-    dcTriggerWindshieldWipers: boolean;
-    RFbrakeLinePress: number;
-    RFcoldPressure: number;
-    RFodometer: number;
-    RFtempCL: number;
-    RFtempCM: number;
-    RFtempCR: number;
-    RFwearL: number;
-    RFwearM: number;
-    RFwearR: number;
-    LFbrakeLinePress: number;
-    LFcoldPressure: number;
-    LFodometer: number;
-    LFtempCL: number;
-    LFtempCM: number;
-    LFtempCR: number;
-    LFwearL: number;
-    LFwearM: number;
-    LFwearR: number;
+    VertAccel_ST?: number[];
+    LatAccel_ST?: number[];
+    LongAccel_ST?: number[];
+    dcStarter?: boolean;
+    dcPitSpeedLimiterToggle?: boolean;
+    dcTractionControlToggle?: boolean;
+    dcHeadlightFlash?: boolean;
+    dcLowFuelAccept?: boolean;
+    dpRFTireChange?: number;
+    dpLFTireChange?: number;
+    dpRRTireChange?: number;
+    dpLRTireChange?: number;
+    dpFuelFill?: number;
+    dpFuelAutoFillEnabled?: number;
+    dpFuelAutoFillActive?: number;
+    dpWindshieldTearoff?: number;
+    dpFuelAddKg?: number;
+    dpFastRepair?: number;
+    dcDashPage?: number;
+    dcBrakeBias?: number;
+    dpLFTireColdPress?: number;
+    dpRFTireColdPress?: number;
+    dpLRTireColdPress?: number;
+    dpRRTireColdPress?: number;
+    dcTractionControl?: number;
+    dcABS?: number;
+    dcToggleWindshieldWipers?: boolean;
+    dcTriggerWindshieldWipers?: boolean;
+    RFbrakeLinePress?: number;
+    RFcoldPressure?: number;
+    RFodometer?: number;
+    RFtempCL?: number;
+    RFtempCM?: number;
+    RFtempCR?: number;
+    RFwearL?: number;
+    RFwearM?: number;
+    RFwearR?: number;
+    LFbrakeLinePress?: number;
+    LFcoldPressure?: number;
+    LFodometer?: number;
+    LFtempCL?: number;
+    LFtempCM?: number;
+    LFtempCR?: number;
+    LFwearL?: number;
+    LFwearM?: number;
+    LFwearR?: number;
     FuelUsePerHour: number;
     Voltage: number;
     WaterTemp: number;
@@ -463,43 +492,43 @@ declare module 'iracing-sdk-js' {
     OilLevel: number;
     ManifoldPress: number;
     FuelLevel: number;
-    Engine0_RPM: number;
-    RRbrakeLinePress: number;
-    RRcoldPressure: number;
-    RRodometer: number;
-    RRtempCL: number;
-    RRtempCM: number;
-    RRtempCR: number;
-    RRwearL: number;
-    RRwearM: number;
-    RRwearR: number;
-    LRbrakeLinePress: number;
-    LRcoldPressure: number;
-    LRodometer: number;
-    LRtempCL: number;
-    LRtempCM: number;
-    LRtempCR: number;
-    LRwearL: number;
-    LRwearM: number;
-    LRwearR: number;
-    LRshockDefl: number;
-    LRshockDefl_ST: number[];
-    LRshockVel: number;
-    LRshockVel_ST: number[];
-    RRshockDefl: number;
-    RRshockDefl_ST: number[];
-    RRshockVel: number;
-    RRshockVel_ST: number[];
-    LFshockDefl: number;
-    LFshockDefl_ST: number[];
-    LFshockVel: number;
-    LFshockVel_ST: number[];
-    RFshockDefl: number;
-    RFshockDefl_ST: number[];
-    RFshockVel: number;
-    RFshockVel_ST: number[];
-    // Additional fields that may exist
-    [key: string]: any;
+    Engine0_RPM?: number;
+    RRbrakeLinePress?: number;
+    RRcoldPressure?: number;
+    RRodometer?: number;
+    RRtempCL?: number;
+    RRtempCM?: number;
+    RRtempCR?: number;
+    RRwearL?: number;
+    RRwearM?: number;
+    RRwearR?: number;
+    LRbrakeLinePress?: number;
+    LRcoldPressure?: number;
+    LRodometer?: number;
+    LRtempCL?: number;
+    LRtempCM?: number;
+    LRtempCR?: number;
+    LRwearL?: number;
+    LRwearM?: number;
+    LRwearR?: number;
+    LRshockDefl?: number;
+    LRshockDefl_ST?: number[];
+    LRshockVel?: number;
+    LRshockVel_ST?: number[];
+    RRshockDefl?: number;
+    RRshockDefl_ST?: number[];
+    RRshockVel?: number;
+    RRshockVel_ST?: number[];
+    LFshockDefl?: number;
+    LFshockDefl_ST?: number[];
+    LFshockVel?: number;
+    LFshockVel_ST?: number[];
+    RFshockDefl?: number;
+    RFshockDefl_ST?: number[];
+    RFshockVel?: number;
+    RFshockVel_ST?: number[];
+    // Additional channels depend on the vehicle and simulator build.
+    [key: string]: TelemetryValue | undefined;
   }
 
   export interface SessionInfoData {
@@ -509,135 +538,141 @@ declare module 'iracing-sdk-js' {
     RadioInfo: SessionInfoDataRadioInfo;
     DriverInfo: SessionInfoDataDriverInfo;
     SplitTimeInfo: SessionInfoDataSplitTimeInfo;
-    CarSetup: SessionInfoDataCarSetup;
+    QualifyResultsInfo?: { Results: QualifyingPosition[] | null };
+    CarSetup?: SessionInfoDataCarSetup | null;
   }
-  export interface SessionInfoDataCarSetup {
-    UpdateCount: number;
-    TiresAero: SessionInfoDataCarSetupTiresAero;
-    Chassis: SessionInfoDataCarSetupChassis;
-    Dampers: SessionInfoDataCarSetupDampers;
+  // Each car defines its own setup sections and adjustment names.
+  interface SetupSection {
+    [key: string]: unknown;
   }
-  export interface SessionInfoDataCarSetupDampers {
-    FrontDampers: SessionInfoDataCarSetupDampersFrontDampers;
-    RearDampers: SessionInfoDataCarSetupDampersRearDampers;
+  export interface SessionInfoDataCarSetup extends SetupSection {
+    UpdateCount?: number;
+    TiresAero?: SessionInfoDataCarSetupTiresAero;
+    Chassis?: SessionInfoDataCarSetupChassis;
+    Dampers?: SessionInfoDataCarSetupDampers;
   }
-  export interface SessionInfoDataCarSetupDampersRearDampers {
-    LowSpeedCompressionDamping: string;
-    HighSpeedCompressionDamping: string;
-    LowSpeedReboundDamping: string;
-    HighSpeedReboundDamping: string;
+  export interface SessionInfoDataCarSetupDampers extends SetupSection {
+    FrontDampers?: SessionInfoDataCarSetupDampersFrontDampers;
+    RearDampers?: SessionInfoDataCarSetupDampersRearDampers;
   }
-  export interface SessionInfoDataCarSetupDampersFrontDampers {
-    LowSpeedCompressionDamping: string;
-    HighSpeedCompressionDamping: string;
-    LowSpeedReboundDamping: string;
-    HighSpeedReboundDamping: string;
+  export interface SessionInfoDataCarSetupDampersRearDampers extends SetupSection {
+    LowSpeedCompressionDamping?: string;
+    HighSpeedCompressionDamping?: string;
+    LowSpeedReboundDamping?: string;
+    HighSpeedReboundDamping?: string;
   }
-  export interface SessionInfoDataCarSetupChassis {
-    FrontBrakes: SessionInfoDataCarSetupChassisFrontBrakes;
-    LeftFront: SessionInfoDataCarSetupChassisLeftFront;
-    LeftRear: SessionInfoDataCarSetupChassisLeftRear;
-    Rear: SessionInfoDataCarSetupChassisRear;
-    InCarAdjustments: SessionInfoDataCarSetupChassisInCarAdjustments;
-    RightFront: SessionInfoDataCarSetupChassisRightFront;
-    RightRear: SessionInfoDataCarSetupChassisRightRear;
-    GearsDifferential: SessionInfoDataCarSetupChassisGearsDifferential;
+  export interface SessionInfoDataCarSetupDampersFrontDampers extends SetupSection {
+    LowSpeedCompressionDamping?: string;
+    HighSpeedCompressionDamping?: string;
+    LowSpeedReboundDamping?: string;
+    HighSpeedReboundDamping?: string;
   }
-  export interface SessionInfoDataCarSetupChassisGearsDifferential {
-    GearStack: string;
-    FrictionFaces: number;
-    DiffPreload: string;
+  export interface SessionInfoDataCarSetupChassis extends SetupSection {
+    FrontBrakes?: SessionInfoDataCarSetupChassisFrontBrakes;
+    LeftFront?: SessionInfoDataCarSetupChassisLeftFront;
+    LeftRear?: SessionInfoDataCarSetupChassisLeftRear;
+    Rear?: SessionInfoDataCarSetupChassisRear;
+    InCarAdjustments?: SessionInfoDataCarSetupChassisInCarAdjustments;
+    RightFront?: SessionInfoDataCarSetupChassisRightFront;
+    RightRear?: SessionInfoDataCarSetupChassisRightRear;
+    GearsDifferential?: SessionInfoDataCarSetupChassisGearsDifferential;
   }
-  export interface SessionInfoDataCarSetupChassisRightRear {
-    CornerWeight: string;
-    RideHeight: string;
-    BumpRubberGap: string;
-    SpringRate: string;
-    Camber: string;
-    ToeIn: string;
+  export interface SessionInfoDataCarSetupChassisGearsDifferential extends SetupSection {
+    GearStack?: string;
+    FrictionFaces?: number;
+    DiffPreload?: string;
   }
-  export interface SessionInfoDataCarSetupChassisRightFront {
-    CornerWeight: string;
-    RideHeight: string;
-    BumpRubberGap: string;
-    SpringRate: string;
-    Camber: string;
+  export interface SessionInfoDataCarSetupChassisRightRear extends SetupSection {
+    CornerWeight?: string;
+    RideHeight?: string;
+    BumpRubberGap?: string;
+    SpringRate?: string;
+    Camber?: string;
+    ToeIn?: string;
   }
-  export interface SessionInfoDataCarSetupChassisInCarAdjustments {
-    BrakePressureBias: string;
-    AbsSetting: string;
-    TcSetting: string;
-    DashDisplayPage: string;
-    CrossWeight: string;
+  export interface SessionInfoDataCarSetupChassisRightFront extends SetupSection {
+    CornerWeight?: string;
+    RideHeight?: string;
+    BumpRubberGap?: string;
+    SpringRate?: string;
+    Camber?: string;
   }
-  export interface SessionInfoDataCarSetupChassisRear {
-    FuelLevel: string;
-    ArbBlades: number;
-    RearWingAngle: string;
+  export interface SessionInfoDataCarSetupChassisInCarAdjustments extends SetupSection {
+    BrakePressureBias?: string;
+    AbsSetting?: string;
+    TcSetting?: string;
+    DashDisplayPage?: string;
+    CrossWeight?: string;
   }
-  export interface SessionInfoDataCarSetupChassisLeftRear {
-    CornerWeight: string;
-    RideHeight: string;
-    BumpRubberGap: string;
-    SpringRate: string;
-    Camber: string;
-    ToeIn: string;
+  export interface SessionInfoDataCarSetupChassisRear extends SetupSection {
+    FuelLevel?: string;
+    ArbBlades?: number;
+    RearWingAngle?: string;
   }
-  export interface SessionInfoDataCarSetupChassisLeftFront {
-    CornerWeight: string;
-    RideHeight: string;
-    BumpRubberGap: string;
-    SpringRate: string;
-    Camber: string;
+  export interface SessionInfoDataCarSetupChassisLeftRear extends SetupSection {
+    CornerWeight?: string;
+    RideHeight?: string;
+    BumpRubberGap?: string;
+    SpringRate?: string;
+    Camber?: string;
+    ToeIn?: string;
   }
-  export interface SessionInfoDataCarSetupChassisFrontBrakes {
-    ArbBlades: number;
-    TotalToeIn: string;
-    BrakePedalRatio: number;
-    BrakePads: string;
-    FWtdist: string;
-    CenterFrontSplitterHeight: string;
+  export interface SessionInfoDataCarSetupChassisLeftFront extends SetupSection {
+    CornerWeight?: string;
+    RideHeight?: string;
+    BumpRubberGap?: string;
+    SpringRate?: string;
+    Camber?: string;
   }
-  export interface SessionInfoDataCarSetupTiresAero {
-    TireType: SessionInfoDataCarSetupTiresAeroTireType;
-    LeftFront: SessionInfoDataCarSetupTiresAeroLeftFront;
-    LeftRear: SessionInfoDataCarSetupTiresAeroLeftRear;
-    RightFront: SessionInfoDataCarSetupTiresAeroRightFront;
-    RightRear: SessionInfoDataCarSetupTiresAeroRightRear;
-    AeroBalanceCalc: SessionInfoDataCarSetupTiresAeroAeroBalanceCalc;
+  export interface SessionInfoDataCarSetupChassisFrontBrakes extends SetupSection {
+    ArbBlades?: number;
+    TotalToeIn?: string;
+    BrakePedalRatio?: number;
+    BrakePads?: string;
+    FWtdist?: string;
+    CenterFrontSplitterHeight?: string;
+    FrontSplitterHeight?: string;
   }
-  export interface SessionInfoDataCarSetupTiresAeroAeroBalanceCalc {
-    FrontRhAtSpeed: string;
-    RearRhAtSpeed: string;
-    RearWingAngle: string;
-    FrontDownforce: string;
+  export interface SessionInfoDataCarSetupTiresAero extends SetupSection {
+    TireType?: SessionInfoDataCarSetupTiresAeroTireType;
+    LeftFront?: SessionInfoDataCarSetupTiresAeroLeftFront;
+    LeftRear?: SessionInfoDataCarSetupTiresAeroLeftRear;
+    RightFront?: SessionInfoDataCarSetupTiresAeroRightFront;
+    RightRear?: SessionInfoDataCarSetupTiresAeroRightRear;
+    AeroBalanceCalc?: SessionInfoDataCarSetupTiresAeroAeroBalanceCalc;
   }
-  export interface SessionInfoDataCarSetupTiresAeroRightRear {
-    StartingPressure: string;
-    LastHotPressure: string;
-    LastTempsIMO: string;
-    TreadRemaining: string;
+  export interface SessionInfoDataCarSetupTiresAeroAeroBalanceCalc extends SetupSection {
+    FrontRhAtSpeed?: string;
+    RearRhAtSpeed?: string;
+    RearWingAngle?: string;
+    FrontDownforce?: string;
   }
-  export interface SessionInfoDataCarSetupTiresAeroRightFront {
-    StartingPressure: string;
-    LastHotPressure: string;
-    LastTempsIMO: string;
-    TreadRemaining: string;
+  export interface SessionInfoDataCarSetupTiresAeroRightRear extends SetupSection {
+    StartingPressure?: string;
+    LastHotPressure?: string;
+    LastTempsIMO?: string;
+    TreadRemaining?: string;
   }
-  export interface SessionInfoDataCarSetupTiresAeroLeftRear {
-    StartingPressure: string;
-    LastHotPressure: string;
-    LastTempsOMI: string;
-    TreadRemaining: string;
+  export interface SessionInfoDataCarSetupTiresAeroRightFront extends SetupSection {
+    StartingPressure?: string;
+    LastHotPressure?: string;
+    LastTempsIMO?: string;
+    TreadRemaining?: string;
   }
-  export interface SessionInfoDataCarSetupTiresAeroLeftFront {
-    StartingPressure: string;
-    LastHotPressure: string;
-    LastTempsOMI: string;
-    TreadRemaining: string;
+  export interface SessionInfoDataCarSetupTiresAeroLeftRear extends SetupSection {
+    StartingPressure?: string;
+    LastHotPressure?: string;
+    LastTempsOMI?: string;
+    TreadRemaining?: string;
   }
-  export interface SessionInfoDataCarSetupTiresAeroTireType {
-    TireType: TrackWetness;
+  export interface SessionInfoDataCarSetupTiresAeroLeftFront extends SetupSection {
+    StartingPressure?: string;
+    LastHotPressure?: string;
+    LastTempsOMI?: string;
+    TreadRemaining?: string;
+  }
+  export interface SessionInfoDataCarSetupTiresAeroTireType extends SetupSection {
+    TireType?: string;
   }
   export interface SessionInfoDataSplitTimeInfo {
     Sectors: SessionInfoDataSplitTimeInfoSectorsItem[];
@@ -664,9 +699,9 @@ declare module 'iracing-sdk-js' {
     DriverCarGearNumForward: number;
     DriverCarGearNeutral: number;
     DriverCarGearReverse: number;
-    DriverGearboxType: string;
-    DriverGearboxControlType: string;
-    DriverCarShiftAid: string;
+    DriverGearboxType?: string;
+    DriverGearboxControlType?: string;
+    DriverCarShiftAid?: string;
     DriverCarSLFirstRPM: number;
     DriverCarSLShiftRPM: number;
     DriverCarSLLastRPM: number;
@@ -679,15 +714,15 @@ declare module 'iracing-sdk-js' {
     DriverSetupLoadTypeName: string;
     DriverSetupPassedTech: number;
     DriverIncidentCount: number;
-    DriverBrakeCurvingFactor: number;
-    DriverTires: SessionInfoDataDriverInfoDriverTiresItem[];
+    DriverBrakeCurvingFactor?: number;
+    DriverTires?: SessionInfoDataDriverInfoDriverTiresItem[];
     Drivers: SessionInfoDataDriverInfoDriversItem[];
   }
   export interface SessionInfoDataDriverInfoDriversItem {
     CarIdx: number;
     UserName: string;
-    AbbrevName: any;
-    Initials: any;
+    AbbrevName: string | null;
+    Initials: string | null;
     UserID: number;
     TeamID: number;
     TeamName: string;
@@ -701,23 +736,27 @@ declare module 'iracing-sdk-js' {
     CarIsElectric: number;
     CarScreenName: string;
     CarScreenNameShort: string;
-    CarCfg: number;
-    CarCfgName: any;
-    CarCfgCustomPaintExt: any;
-    CarClassShortName: any;
+    CarCfg?: number;
+    CarCfgName?: string | null;
+    CarCfgCustomPaintExt?: string | null;
+    CarClassShortName: string | null;
     CarClassRelSpeed: number;
     CarClassLicenseLevel: number;
     CarClassMaxFuelPct: string;
     CarClassWeightPenalty: string;
     CarClassPowerAdjust: string;
     CarClassDryTireSetLimit: string;
-    CarClassColor: number;
+    CarClassColor: number | string;
     CarClassEstLapTime: number;
     IRating: number;
     LicLevel: number;
     LicSubLevel: number;
     LicString: string;
-    LicColor: string;
+    LicColor: string | number;
+    ClubName?: string;
+    ClubID?: number;
+    DivisionName?: string;
+    DivisionID?: number;
     IsSpectator: number;
     CarDesignStr: string;
     HelmetDesignStr: string;
@@ -774,22 +813,22 @@ declare module 'iracing-sdk-js' {
     CameraName: string;
   }
   export interface SessionInfoDataSessionInfo {
-    CurrentSessionNum: number;
+    CurrentSessionNum?: number;
     Sessions: SessionInfoDataSessionInfoSessionsItem[];
   }
   export interface SessionInfoDataSessionInfoSessionsItem {
     SessionNum: number;
-    SessionLaps: string;
+    SessionLaps: string | number;
     SessionTime: string;
     SessionNumLapsToAvg: number;
     SessionType: string;
     SessionTrackRubberState: string;
     SessionName: string;
-    SessionSubType: any;
+    SessionSubType: string | null;
     SessionSkipped: number;
     SessionRunGroupsUsed: number;
     SessionEnforceTireCompoundChange: number;
-    ResultsPositions: any;
+    ResultsPositions: ResultPosition[] | null;
     ResultsFastestLap: SessionInfoDataSessionInfoSessionsItemResultsFastestLapItem[];
     ResultsAverageLapTime: number;
     ResultsNumCautionFlags: number;
@@ -798,21 +837,40 @@ declare module 'iracing-sdk-js' {
     ResultsLapsComplete: number;
     ResultsOfficial: number;
   }
+  export interface QualifyingPosition extends SessionInfoDataSessionInfoSessionsItemResultsFastestLapItem {
+    Position: number;
+    ClassPosition: number;
+  }
+  export interface ResultPosition extends QualifyingPosition {
+    Lap: number;
+    Time: number;
+    LastTime: number;
+    LapsLed: number;
+    LapsComplete: number;
+    JokerLapsComplete: number;
+    LapsDriven: number;
+    Incidents: number;
+    ReasonOutId: number;
+    ReasonOutStr: string;
+  }
   export interface SessionInfoDataSessionInfoSessionsItemResultsFastestLapItem {
     CarIdx: number;
     FastestLap: number;
     FastestTime: number;
   }
   export interface SessionInfoDataWeekendInfo {
+    Encoding?: string;
+    Locale?: string;
+    AltAssetTag?: string | null;
     TrackName: string;
     TrackID: number;
     TrackLength: string;
     TrackLengthOfficial: string;
     TrackDisplayName: string;
     TrackDisplayShortName: string;
-    TrackConfigName: string;
+    TrackConfigName: string | null;
     TrackCity: string;
-    TrackState: string;
+    TrackState?: string;
     TrackCountry: string;
     TrackAltitude: string;
     TrackLatitude: string;
@@ -820,17 +878,17 @@ declare module 'iracing-sdk-js' {
     TrackNorthOffset: string;
     TrackNumTurns: number;
     TrackPitSpeedLimit: string;
-    TrackPaceSpeed: string;
-    TrackNumPitStalls: number;
+    TrackPaceSpeed?: string;
+    TrackNumPitStalls?: number;
     TrackType: string;
     TrackDirection: string;
     TrackWeatherType: string;
     TrackSkies: string;
     TrackSurfaceTemp: string;
-    TrackSurfaceTempCrew: string;
+    TrackSurfaceTempCrew?: string;
     TrackAirTemp: string;
     TrackAirPressure: string;
-    TrackAirDensity: string;
+    TrackAirDensity?: string;
     TrackWindVel: string;
     TrackWindDir: string;
     TrackRelativeHumidity: string;
@@ -844,6 +902,7 @@ declare module 'iracing-sdk-js' {
     SessionID: number;
     SubSessionID: number;
     LeagueID: number;
+    LeagueSeasonID?: number;
     Official: number;
     RaceWeek: number;
     EventType: string;
@@ -860,7 +919,7 @@ declare module 'iracing-sdk-js' {
     BuildType: string;
     BuildTarget: string;
     BuildVersion: string;
-    RaceFarm: any;
+    RaceFarm: string | null;
     WeekendOptions: SessionInfoDataWeekendInfoWeekendOptions;
     TelemetryOptions: SessionInfoDataWeekendInfoTelemetryOptions;
   }
@@ -893,8 +952,10 @@ declare module 'iracing-sdk-js' {
     HasOpenRegistration: number;
     HardcoreLevel: number;
     NumJokerLaps: number;
-    IncidentLimit: string;
-    FastRepairsLimit: string;
+    IncidentLimit: string | number;
+    IncidentWarningInitialLimit?: string | number;
+    IncidentWarningSubsequentLimit?: string | number;
+    FastRepairsLimit: string | number;
     GreenWhiteCheckeredLimit: number;
   }
 
@@ -903,21 +964,17 @@ declare module 'iracing-sdk-js' {
     values: TelemetryValues;
   }
 
-  export interface SessionInfoEvent {
+  export interface SessionInfoEvent<TSession = SessionInfoData> {
     timestamp: Date;
-    data: SessionInfoData;
+    data: TSession;
   }
 
-  export interface UpdateEvent {
-    type:
-      | 'Connected'
-      | 'Disconnected'
-      | 'Telemetry'
-      | 'TelemetryDescription'
-      | 'SessionInfo';
-    data?: any;
-    timestamp: Date;
-  }
+  export type UpdateEvent<TSession = SessionInfoData> = { timestamp: Date } & (
+    | { type: 'Connected' | 'Disconnected'; data?: undefined }
+    | { type: 'Telemetry'; data: TelemetryValues }
+    | { type: 'TelemetryDescription'; data: TelemetryDescription }
+    | { type: 'SessionInfo'; data: TSession }
+  );
 
   export interface CameraControls {
     setState(state: number): void;
@@ -955,11 +1012,14 @@ declare module 'iracing-sdk-js' {
       ReplaySearch: 5;
       ReplaySetState: 6;
       ReloadTextures: 7;
+      ChatCommand: 8;
+      /** @deprecated Use ChatCommand. */
       ChatComand: 8;
       PitCommand: 9;
       TelemCommand: 10;
       FFBCommand: 11;
       ReplaySearchSessionTime: 12;
+      VideoCapture: 13;
     };
     CameraState: {
       IsSessionScreen: 0x0001;
@@ -1015,6 +1075,15 @@ declare module 'iracing-sdk-js' {
       ClearWS: 9;
       ClearFR: 10;
       ClearFuel: 11;
+      TC: 12;
+    };
+    VideoCaptureMode: {
+      TriggerScreenShot: 0;
+      StartVideoCapture: 1;
+      EndVideoCapture: 2;
+      ToggleVideoCapture: 3;
+      ShowVideoTimer: 4;
+      HideVideoTimer: 5;
     };
     TelemCommand: {
       Stop: 0;
@@ -1029,11 +1098,22 @@ declare module 'iracing-sdk-js' {
     };
   }
 
-  export interface JsIrSdk extends EventEmitter {
+  export interface IrSdkEvents<TSession = SessionInfoData> {
+    Connected: [];
+    Disconnected: [];
+    Telemetry: [event: TelemetryEvent];
+    TelemetryDescription: [description: TelemetryDescription];
+    SessionInfo: [event: SessionInfoEvent<TSession>];
+    update: [event: UpdateEvent<TSession>];
+  }
+
+  export interface JsIrSdk<TSession = SessionInfoData> extends EventEmitter<IrSdkEvents<TSession>> {
+    readonly stopped: boolean;
     connected: boolean;
-    telemetry: { timestamp: Date; values: TelemetryValues } | null;
-    telemetryDescription: any | null;
-    sessionInfo: { timestamp: Date; data: SessionInfoData } | null;
+    stop(): void;
+    telemetry: TelemetryEvent | null;
+    telemetryDescription: TelemetryDescription | null;
+    sessionInfo: SessionInfoEvent<TSession> | null;
     Consts: IrSdkConsts;
     camControls: CameraControls;
     playbackControls: PlaybackControls;
@@ -1045,32 +1125,13 @@ declare module 'iracing-sdk-js' {
     execChatMacro(num: number): void;
     execPitCmd(cmd: number | string, arg?: number): void;
     execTelemetryCmd(cmd: number | string): void;
-
-    on(event: 'Connected', listener: () => void): this;
-    on(event: 'Disconnected', listener: () => void): this;
-    on(event: 'Telemetry', listener: (evt: TelemetryEvent) => void): this;
-    on(event: 'TelemetryDescription', listener: (data: any) => void): this;
-    on(event: 'SessionInfo', listener: (evt: SessionInfoEvent) => void): this;
-    on(event: 'update', listener: (evt: UpdateEvent) => void): this;
-    on(event: string | symbol, listener: (...args: any[]) => void): this;
-
-    once(event: 'Connected', listener: () => void): this;
-    once(event: 'Disconnected', listener: () => void): this;
-    once(event: 'Telemetry', listener: (evt: TelemetryEvent) => void): this;
-    once(event: 'TelemetryDescription', listener: (data: any) => void): this;
-    once(event: 'SessionInfo', listener: (evt: SessionInfoEvent) => void): this;
-    once(event: 'update', listener: (evt: UpdateEvent) => void): this;
-    once(event: string | symbol, listener: (...args: any[]) => void): this;
-
-    emit(event: 'Connected'): boolean;
-    emit(event: 'Disconnected'): boolean;
-    emit(event: 'Telemetry', evt: TelemetryEvent): boolean;
-    emit(event: 'TelemetryDescription', data: any): boolean;
-    emit(event: 'SessionInfo', evt: SessionInfoEvent): boolean;
-    emit(event: 'update', evt: UpdateEvent): boolean;
-    emit(event: string | symbol, ...args: any[]): boolean;
   }
 
-  export function init(opts?: InitOptions): JsIrSdk;
-  export function getInstance(): JsIrSdk;
+  /** Options apply only when creating the singleton, including after stop(). */
+  export function init<TSession = SessionInfoData>(
+    opts?: InitOptions<TSession>
+  ): JsIrSdk<NonNullable<TSession>>;
+
+  /** Supply the same session type if init() installed a custom parser. */
+  export function getInstance<TSession = SessionInfoData>(): JsIrSdk<TSession>;
 }

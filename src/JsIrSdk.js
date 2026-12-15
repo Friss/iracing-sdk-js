@@ -1,3 +1,4 @@
+const { isUtf8 } = require('node:buffer');
 const EventEmitter = require('node:events');
 const stringToEnum = require('./utils/stringToEnum');
 const createSessionInfoParser = require('./utils/createSessionInfoParser');
@@ -23,11 +24,10 @@ const BroadcastMsg = IrSdkConsts.BroadcastMsg;
   @example const iracing = require('iracing-sdk-js').getInstance()
 */
 class JsIrSdk extends EventEmitter {
-  constructor(IrSdkWrapper, opts) {
+  constructor(IrSdkWrapper, opts = {}) {
     super();
 
     this.IrSdkWrapper = IrSdkWrapper;
-    opts = opts || {};
 
     /** Execute any of available commands, excl. FFB command
     @method
@@ -44,113 +44,81 @@ class JsIrSdk extends EventEmitter {
    @param {String} sessionInfo SessionInfo YAML
    @returns {Object} parsed session info
   */
-    this.sessionInfoParser = opts.sessionInfoParser;
-    if (!this.sessionInfoParser) {
-      this.sessionInfoParser = createSessionInfoParser();
-    }
+    this.sessionInfoParser = opts.sessionInfoParser ?? createSessionInfoParser();
+    this.connected = false;
+    this.stopped = false;
 
-    this.connected = false; // if irsdk is available
-
-    this.startIntervalId = setInterval(() => {
-      if (!this.IrSdkWrapper.isInitialized()) {
-        this.IrSdkWrapper.start();
-      }
-    }, 10000);
-
-    this.IrSdkWrapper.start();
-
-    /** Latest telemetry, may be null or undefined
-
-  */
+    /** Most recent telemetry frame, or null while disconnected. */
     this.telemetry = null;
-
-    /** Latest telemetry, may be null or undefined
-
-  */
+    /** Variable descriptions for the active session. */
     this.telemetryDescription = null;
-
-    /** Latest telemetry, may be null or undefined
-
-  */
+    /** Most recent parsed session, or null while disconnected. */
     this.sessionInfo = null;
 
-    this.telemetryIntervalId = setInterval(() => {
-      this.checkConnection();
-      if (this.connected && IrSdkWrapper.updateTelemetry()) {
-        var now = new Date(); // date gives ms accuracy
-        this.telemetry = IrSdkWrapper.getTelemetry();
-        // replace ctime timestamp
-        this.telemetry.timestamp = now;
-        setImmediate(() => {
-          if (!this.telemetryDescription) {
-            this.telemetryDescription = IrSdkWrapper.getTelemetryDescription();
-            /**
-            Telemetry description, contains description of available telemetry values
+    // Avoid millisecond polling while the simulator is absent.
+    this.startPolling = () => {
+      if (!IrSdkWrapper.start()) {
+        this.startTimeoutId = setTimeout(this.startPolling, 10000);
+        return;
+      }
+      this.telemetryIntervalId = setInterval(() => {
+        this.checkConnection();
+        if (!this.connected || !IrSdkWrapper.updateTelemetry()) return;
+
+        const timestamp = new Date();
+        const values = IrSdkWrapper.getTelemetry();
+        this.telemetry = { timestamp, values };
+        if (!this.telemetryDescription) {
+          this.telemetryDescription = IrSdkWrapper.getTelemetryDescription();
+          /**
+            Descriptions of the available telemetry variables
             @event iracing#TelemetryDescription
             @type Object
-            @example
-            * iracing.on('TelemetryDescription', function (data) {
-            *   console.log(evt)
-            * })
           */
-            this.emit('update', {
-              type: 'TelemetryDescription',
-              data: this.telemetryDescription,
-              timestamp: now,
-            });
-          }
-          /**
+          this.emit('update', {
+            type: 'TelemetryDescription',
+            data: this.telemetryDescription,
+            timestamp,
+          });
+        }
+        // A description listener can stop the SDK.
+        if (!this.connected) return;
+        /**
           Telemetry update
           @event iracing#Telemetry
           @type Object
-          @example
-          * iracing.on('Telemetry', function (evt) {
-          *   console.log(evt)
-          * })
+          @example iracing.on('Telemetry', evt => console.log(evt.values.RPM))
         */
-          this.emit('update', {
-            type: 'Telemetry',
-            data: this.telemetry.values,
-            timestamp: now,
-          });
-        });
-      }
-    }, opts.telemetryUpdateInterval);
+        this.emit('update', { type: 'Telemetry', data: values, timestamp });
+      }, opts.telemetryUpdateInterval ?? 0);
 
-    this.sessionInfoIntervalId = setInterval(() => {
-      this.checkConnection();
-      if (this.connected && IrSdkWrapper.updateSessionInfo()) {
-        var now = new Date();
-        var sessionInfo = IrSdkWrapper.getSessionInfo();
-        var doc;
-        setImmediate(() => {
-          try {
-            doc = this.sessionInfoParser(sessionInfo);
-          } catch (ex) {
-            // TODO: log faulty yaml
-            console.error('js-irsdk: yaml error: \n' + ex);
-          }
+      this.sessionInfoIntervalId = setInterval(() => {
+        this.checkConnection();
+        if (!this.connected || !IrSdkWrapper.updateSessionInfo()) return;
 
-          if (doc) {
-            this.sessionInfo = { timestamp: now, data: doc };
-            /**
-            SessionInfo update
+        const timestamp = new Date();
+        const bytes = IrSdkWrapper.getSessionInfo();
+        const yaml = bytes.toString(isUtf8(bytes) ? 'utf8' : 'latin1');
+        let data;
+        try {
+          data = this.sessionInfoParser(yaml);
+        } catch (error) {
+          console.error('js-irsdk: yaml error:', error.message);
+          return;
+        }
+        if (data && this.connected) {
+          this.sessionInfo = { timestamp, data };
+          /**
+            Parsed session update
             @event iracing#SessionInfo
             @type Object
-            @example
-            * iracing.on('SessionInfo', function (evt) {
-            *   console.log(evt)
-            * })
+            @example iracing.on('SessionInfo', evt => console.log(evt.data))
           */
-            this.emit('update', {
-              type: 'SessionInfo',
-              data: this.sessionInfo.data,
-              timestamp: now,
-            });
-          }
-        });
-      }
-    }, opts.sessionInfoUpdateInterval);
+          this.emit('update', { type: 'SessionInfo', data, timestamp });
+        }
+      }, opts.sessionInfoUpdateInterval ?? 0);
+    };
+    this.startPolling();
 
     /**
     any update event
@@ -190,7 +158,8 @@ class JsIrSdk extends EventEmitter {
   }
 
   checkConnection() {
-    if (this.IrSdkWrapper.isInitialized() && this.IrSdkWrapper.isConnected()) {
+    if (this.stopped) return;
+    if (this.IrSdkWrapper.isConnected()) {
       if (!this.connected) {
         this.connected = true;
         /**
@@ -205,7 +174,8 @@ class JsIrSdk extends EventEmitter {
       }
     } else {
       if (this.connected) {
-        this.connected = false;
+        this.resetConnection();
+        this.startTimeoutId = setTimeout(this.startPolling, 10000);
         /**
         iRacing, sim, was closed
         @event iracing#Disconnected
@@ -215,11 +185,19 @@ class JsIrSdk extends EventEmitter {
         * })
       */
         this.emit('update', { type: 'Disconnected', timestamp: new Date() });
-
-        this.IrSdkWrapper.shutdown();
-        this.telemetryDescription = null;
       }
     }
+  }
+
+  resetConnection() {
+    clearTimeout(this.startTimeoutId);
+    clearInterval(this.telemetryIntervalId);
+    clearInterval(this.sessionInfoIntervalId);
+    this.connected = false;
+    this.IrSdkWrapper.shutdown();
+    this.telemetry = null;
+    this.telemetryDescription = null;
+    this.sessionInfo = null;
   }
 
   /** iRacing SDK related constants
@@ -434,7 +412,7 @@ class JsIrSdk extends EventEmitter {
       cmd = stringToEnum(cmd, IrSdkConsts.ChatCommand);
     }
     if (Number.isInteger(cmd)) {
-      this.execCmd(BroadcastMsg.ChatComand, cmd, arg);
+      this.execCmd(BroadcastMsg.ChatCommand, cmd, arg);
     }
   }
 
@@ -480,15 +458,18 @@ class JsIrSdk extends EventEmitter {
   }
 
   /**
-    Stops JsIrSdk, no new events are fired after calling this
+    Stop polling and release shared memory. Call init() to start again.
     @method
-    @private
   */
+  stop() {
+    if (this.stopped) return;
+    this.stopped = true;
+    this.resetConnection();
+  }
+
+  /** @private */
   _stop() {
-    clearInterval(this.telemetryIntervalId);
-    clearInterval(this.sessionInfoIntervalId);
-    clearInterval(this.startIntervalId);
-    this.IrSdkWrapper.shutdown();
+    this.stop();
   }
 }
 

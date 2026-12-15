@@ -1,137 +1,56 @@
-const assert = require('node:assert');
-const irsdk = require('../');
+const assert = require('node:assert/strict');
+const { once } = require('node:events');
+const { it } = require('node:test');
+const sdk = require('..');
 
-irsdk.init({
-  telemetryUpdateInterval: 0,
-  sessionInfoUpdateInterval: 1000,
-});
+const primitives = {
+  bool: 'boolean',
+  int: 'number',
+  float: 'number',
+  double: 'number',
+  char: 'string',
+};
 
-const iracing = irsdk.getInstance();
-
-// kill the process when enough is done..
-const done = (function () {
-  var tasks = [];
-  var totalTasks = 3;
-
-  return function (taskName) {
-    tasks.push(taskName);
-    if (tasks.length >= totalTasks) {
-      console.log();
-      console.log('checks done', new Date());
-      process.exit();
-    }
-  };
-})();
-
-function validateValue(val, desc) {
-  if (desc.type !== 'bitField') {
-    if (desc.unit.substr(0, 5) === 'irsdk') {
-      assert.strictEqual(
-        typeof val,
-        'string',
-        `enums should be converted to strings ${JSON.stringify(desc)}`
-      );
-    } else {
-      if (desc.type === 'bool') {
-        assert.strictEqual(typeof val, 'boolean');
-      }
-      if (desc.type === 'int') {
-        assert.strictEqual(typeof val, 'number');
-      }
-      if (desc.type === 'float') {
-        assert.strictEqual(typeof val, 'number');
-      }
-      if (desc.type === 'double') {
-        assert.strictEqual(typeof val, 'number');
-      }
-      if (desc.type === 'char') {
-        assert.strictEqual(typeof val, 'string');
-        assert.strictEqual(val.length, 1);
-      }
-    }
+function validateValue(value, { name, type, unit }) {
+  if (type === 'bitField') {
+    // A newer SDK can add units that we pass through as raw integers.
+    if (Number.isInteger(value)) return;
+    assert.ok(Array.isArray(value), name);
+    for (const flag of value) assert.equal(typeof flag, 'string', name);
+  } else if (type === 'int' && unit.startsWith('irsdk_')) {
+    assert.ok(typeof value === 'string' || Number.isInteger(value), name);
   } else {
-    // expect bitField to be converted to array<string>
-    assert.strictEqual(
-      Array.isArray(val),
-      true,
-      'bitField should be converted to array<string>'
-    );
-
-    val.forEach(function (bitFieldVal) {
-      assert.strictEqual(typeof bitFieldVal, 'string');
-    });
+    assert.equal(typeof value, primitives[type], name);
+    if (type === 'char') assert.equal(value.length, 1, name);
   }
 }
 
-// tests that C++ module is working
-// correctly when doing unit & type conversions
-function checkTelemetryValues(telemetry, desc) {
-  if (!desc || !telemetry) {
-    return;
-  }
+it(
+  'receives live telemetry, descriptions and session data',
+  { timeout: 15000 },
+  async (t) => {
+    const iracing = sdk.init({ sessionInfoUpdateInterval: 100 });
+    t.after(() => iracing.stop());
+    t.diagnostic('Waiting for a loaded iRacing session or replay');
+    const [, [description], [frame], [session]] = await Promise.all(
+      ['Connected', 'TelemetryDescription', 'Telemetry', 'SessionInfo'].map(
+        (event) => once(iracing, event)
+      )
+    );
+    assert.ok(frame.timestamp instanceof Date);
+    assert.ok(session.timestamp instanceof Date);
+    assert.ok(session.data.WeekendInfo);
+    assert.ok(Object.keys(description).length > 0);
 
-  console.log('got telemetry and its description, validating output..');
-
-  for (const telemetryVarName in desc) {
-    if (desc.hasOwnProperty(telemetryVarName)) {
-      console.log('checking ' + telemetryVarName);
-      const varDesc = desc[telemetryVarName];
-      const value = telemetry.values[telemetryVarName];
-
-      assert.strictEqual(typeof varDesc, 'object');
-      assert.notEqual(value, undefined);
-
-      if (varDesc.count > 1) {
-        assert.strictEqual(Array.isArray(value), true);
-
-        value.forEach(function (val) {
-          validateValue(val, varDesc);
-        });
+    for (const [name, variable] of Object.entries(description)) {
+      const value = frame.values[name];
+      if (variable.count > 1) {
+        assert.ok(Array.isArray(value), name);
+        assert.equal(value.length, variable.count, name);
+        for (const item of value) validateValue(item, variable);
       } else {
-        validateValue(value, varDesc);
+        validateValue(value, variable);
       }
     }
   }
-}
-
-console.log();
-console.log('waiting for iRacing...');
-
-iracing.once('Connected', function () {
-  console.log();
-  console.log('Connected to iRacing.');
-
-  let telemetry, desc;
-
-  iracing.once('TelemetryDescription', function (data) {
-    console.log('TelemetryDescription event received');
-    assert.strictEqual(typeof data, 'object');
-    desc = data;
-    checkTelemetryValues(telemetry, desc);
-    done('desc');
-  });
-
-  iracing.once('Telemetry', function (data) {
-    console.log('Telemetry event received');
-    assert.strictEqual(typeof data, 'object');
-    assert.strictEqual(typeof data.timestamp, 'object');
-    assert.strictEqual(typeof data.values, 'object');
-
-    telemetry = data;
-    checkTelemetryValues(telemetry, desc);
-    done('telemetry');
-  });
-
-  iracing.once('SessionInfo', function (data) {
-    console.log('SessionInfo event received');
-    assert.strictEqual(typeof data, 'object');
-    assert.strictEqual(typeof data.timestamp, 'object');
-    assert.strictEqual(typeof data.data, 'object');
-    done('sessioninfo');
-  });
-});
-
-setTimeout(function () {
-  console.log(`Test hasn't finished in 3 seconds, exiting..`);
-  process.exit(0);
-}, 3000);
+);

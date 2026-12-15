@@ -6,15 +6,37 @@
 
 **iracing-sdk-js** provides data access (live telemetry and session info) and most of the available commands. You can find some usage examples in the [examples](https://github.com/friss/iracing-sdk-js/tree/main/examples) directory, and there are some [data samples](https://github.com/friss/iracing-sdk-js/tree/main/sample-data) too.
 
-Latest tested iRacing version: *2025 Season 4*
+Tested with [iRacing 2027 Season 1](https://support.iracing.com/support/solutions/articles/31000180089-2027-season-1-initial-release-notes-2026-12-08-01-) (build `2026.12.08.01`) in a Windows Test Drive. The session reader accepts UTF-8 and falls back to Latin-1 for older data. Car arrays follow each variable's reported count. Use `values.CarIdxLap.length` or `telemetryDescription.CarIdxLap.count` instead of assuming 64 cars.
 
 ## Installing
 
-Make sure you are running [Node.js](https://nodejs.org/) v21 x64 or later. (Currently requires Node 21 for latest node test runner implementation, but should work with Node 20 too.)
+Use x64 Node.js 22.9 or later. Installation compiles the Node-API addon locally. On Windows, install Python and the **Desktop development with C++** workload in Visual Studio 2022 or Build Tools, including a Windows SDK. See the [node-gyp setup instructions](https://github.com/nodejs/node-gyp#on-windows).
 
-`npm install --save iracing-sdk-js`
+With Python 3.12, use an npm release that bundles node-gyp 10 or later. npm 10.9.2 works. If installation reports a missing `distutils` module, check whether an older global npm is ahead of Node's bundled npm on your PATH.
 
-`yarn add iracing-sdk-js --save`
+```sh
+npm install iracing-sdk-js
+```
+
+Load a Test Drive or replay in iRacing and run this example to read one frame.
+
+```js
+const iracing = require('iracing-sdk-js').init({ telemetryUpdateInterval: 16 });
+iracing.once('Telemetry', ({ values }) => {
+  console.log(values.SessionTick, values.Speed, values.CarIdxLap.length);
+  iracing.stop();
+});
+```
+
+The SDK retries every 10 seconds while iRacing is unavailable. Disconnecting clears cached data. Call `stop()` to release the connection and stop retries. A subsequent `init()` creates a fresh instance.
+
+## Migrating to 2.0
+
+* The minimum Node version is 22.9. Reinstall the package to build the Node-API addon.
+* Use the typed event names with their exact capitalization. A custom session parser determines the session type on the instance returned by `init()`. Keep that instance when using a custom parser.
+* Check optional setup sections and vehicle-specific telemetry before reading them. Unknown integer enums remain numeric, so handle numbers alongside known string labels.
+* Incident labels use the reported penalty when available. The loss-of-control label is now `OutOfControl`. Pace flags include `PaceFlagsWavedAround` and no longer duplicate `PaceFlagsFreePass`.
+* A disconnect clears cached telemetry and session data before listeners run. Keep the preceding frame yourself if needed.
 
 ## API documentation
 
@@ -31,8 +53,8 @@ Make sure you are running [Node.js](https://nodejs.org/) v21 x64 or later. (Curr
 #### irsdk.init([opts]) ⇒ [<code>iracing</code>](#iracing)
 Initialize JsIrSdk, can be done once before using getInstance first time.
 
-**Kind**: static method of [<code>irsdk</code>](#module_irsdk)  
-**Returns**: [<code>iracing</code>](#iracing) - Running instance of JsIrSdk  
+**Kind**: static method of [<code>irsdk</code>](#module_irsdk)<br>
+**Returns**: [<code>iracing</code>](#iracing) - Running instance of JsIrSdk
 
 | Param | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -41,20 +63,23 @@ Initialize JsIrSdk, can be done once before using getInstance first time.
 | [opts.sessionInfoUpdateInterval] | <code>Integer</code> | <code>0</code> | SessionInfo update interval, milliseconds |
 | [opts.sessionInfoParser] | [<code>sessionInfoParser</code>](#iracing..sessionInfoParser) |  | Custom parser for session info |
 
-  
+
 ```js
-const irsdk = require('iracing-sdk-js')// look for telemetry updates only once per 100 msconst iracing = irsdk.init({telemetryUpdateInterval: 100})
+const irsdk = require('iracing-sdk-js')
+// look for telemetry updates only once per 100 ms
+const iracing = irsdk.init({telemetryUpdateInterval: 100})
 ```
 <a name="module_irsdk.getInstance"></a>
 
 #### irsdk.getInstance() ⇒ [<code>iracing</code>](#iracing)
 Get initialized instance of JsIrSdk
 
-**Kind**: static method of [<code>irsdk</code>](#module_irsdk)  
-**Returns**: [<code>iracing</code>](#iracing) - Running instance of JsIrSdk  
-  
+**Kind**: static method of [<code>irsdk</code>](#module_irsdk)<br>
+**Returns**: [<code>iracing</code>](#iracing) - Running instance of JsIrSdk
+
 ```js
-const irsdk = require('iracing-sdk-js')const iracing = irsdk.getInstance()
+const irsdk = require('iracing-sdk-js')
+const iracing = irsdk.getInstance()
 ```
 <a name="iracing"></a>
 
@@ -63,10 +88,10 @@ JsIrSdk is javascript implementation of iRacing SDK.
 
   Don't use constructor directly, use [getInstance](#module_irsdk.getInstance).
 
-**Kind**: global class  
-**Extends**: <code>events.EventEmitter</code>  
-**Emits**: [<code>Connected</code>](#iracing+event_Connected), [<code>Disconnected</code>](#iracing+event_Disconnected), [<code>Telemetry</code>](#iracing+event_Telemetry), [<code>TelemetryDescription</code>](#iracing+event_TelemetryDescription), [<code>SessionInfo</code>](#iracing+event_SessionInfo)  
-**See**: [EventEmitter API](https://nodejs.org/api/events.html#events_class_eventemitter)  
+**Kind**: global class<br>
+**Extends**: <code>events.EventEmitter</code><br>
+**Emits**: [<code>Connected</code>](#iracing+event_Connected), [<code>Disconnected</code>](#iracing+event_Disconnected), [<code>Telemetry</code>](#iracing+event_Telemetry), [<code>TelemetryDescription</code>](#iracing+event_TelemetryDescription), [<code>SessionInfo</code>](#iracing+event_SessionInfo)<br>
+**See**: [EventEmitter API](https://nodejs.org/api/events.html#events_class_eventemitter)
 
 * [iracing](#iracing) ⇐ <code>events.EventEmitter</code>
     * [new JsIrSdk()](#new_iracing_new)
@@ -84,6 +109,7 @@ JsIrSdk is javascript implementation of iRacing SDK.
         * [.execChatMacro(num)](#iracing+execChatMacro)
         * [.execPitCmd(cmd, [arg])](#iracing+execPitCmd)
         * [.execTelemetryCmd(cmd)](#iracing+execTelemetryCmd)
+        * [.stop()](#iracing+stop)
         * ["TelemetryDescription"](#iracing+event_TelemetryDescription)
         * ["Telemetry"](#iracing+event_Telemetry)
         * ["SessionInfo"](#iracing+event_SessionInfo)
@@ -96,52 +122,52 @@ JsIrSdk is javascript implementation of iRacing SDK.
 <a name="new_iracing_new"></a>
 
 #### new JsIrSdk()
-  
+
 ```js
 const iracing = require('iracing-sdk-js').getInstance()
 ```
 <a name="iracing+telemetry"></a>
 
 #### iracing.telemetry
-Latest telemetry, may be null or undefined
+Most recent telemetry frame, or null while disconnected.
 
-**Kind**: instance property of [<code>iracing</code>](#iracing)  
+**Kind**: instance property of [<code>iracing</code>](#iracing)
 <a name="iracing+telemetryDescription"></a>
 
 #### iracing.telemetryDescription
-Latest telemetry, may be null or undefined
+Variable descriptions for the active session.
 
-**Kind**: instance property of [<code>iracing</code>](#iracing)  
+**Kind**: instance property of [<code>iracing</code>](#iracing)
 <a name="iracing+sessionInfo"></a>
 
 #### iracing.sessionInfo
-Latest telemetry, may be null or undefined
+Most recent parsed session, or null while disconnected.
 
-**Kind**: instance property of [<code>iracing</code>](#iracing)  
+**Kind**: instance property of [<code>iracing</code>](#iracing)
 <a name="iracing+Consts"></a>
 
 #### iracing.Consts : [<code>IrSdkConsts</code>](#IrSdkConsts)
 iRacing SDK related constants
 
-**Kind**: instance property of [<code>iracing</code>](#iracing)  
+**Kind**: instance property of [<code>iracing</code>](#iracing)
 <a name="iracing+camControls"></a>
 
 #### iracing.camControls : <code>Object</code>
 Camera controls
 
-**Kind**: instance property of [<code>iracing</code>](#iracing)  
+**Kind**: instance property of [<code>iracing</code>](#iracing)
 <a name="iracing+playbackControls"></a>
 
 #### iracing.playbackControls : <code>Object</code>
 Replay and playback controls
 
-**Kind**: instance property of [<code>iracing</code>](#iracing)  
+**Kind**: instance property of [<code>iracing</code>](#iracing)
 <a name="iracing+execCmd"></a>
 
 #### iracing.execCmd(msgId, [arg1], [arg2], [arg3])
 Execute any of available commands, excl. FFB command
 
-**Kind**: instance method of [<code>iracing</code>](#iracing)  
+**Kind**: instance method of [<code>iracing</code>](#iracing)
 
 | Param | Type | Description |
 | --- | --- | --- |
@@ -155,8 +181,8 @@ Execute any of available commands, excl. FFB command
 #### iracing.reloadTextures()
 Reload all car textures
 
-**Kind**: instance method of [<code>iracing</code>](#iracing)  
-  
+**Kind**: instance method of [<code>iracing</code>](#iracing)
+
 ```js
 iracing.reloadTextures() // reload all paints
 ```
@@ -165,13 +191,13 @@ iracing.reloadTextures() // reload all paints
 #### iracing.reloadTexture(carIdx)
 Reload car's texture
 
-**Kind**: instance method of [<code>iracing</code>](#iracing)  
+**Kind**: instance method of [<code>iracing</code>](#iracing)
 
 | Param | Type | Description |
 | --- | --- | --- |
 | carIdx | <code>Integer</code> | car to reload |
 
-  
+
 ```js
 iracing.reloadTexture(1) // reload paint of carIdx=1
 ```
@@ -180,14 +206,14 @@ iracing.reloadTexture(1) // reload paint of carIdx=1
 #### iracing.execChatCmd(cmd, [arg])
 Execute chat command
 
-**Kind**: instance method of [<code>iracing</code>](#iracing)  
+**Kind**: instance method of [<code>iracing</code>](#iracing)
 
 | Param | Type | Description |
 | --- | --- | --- |
 | cmd | [<code>ChatCommand</code>](#IrSdkConsts.ChatCommand) |  |
 | [arg] | <code>Integer</code> | Command argument, if needed |
 
-  
+
 ```js
 iracing.execChatCmd('cancel') // close chat window
 ```
@@ -196,13 +222,13 @@ iracing.execChatCmd('cancel') // close chat window
 #### iracing.execChatMacro(num)
 Execute chat macro
 
-**Kind**: instance method of [<code>iracing</code>](#iracing)  
+**Kind**: instance method of [<code>iracing</code>](#iracing)
 
 | Param | Type | Description |
 | --- | --- | --- |
 | num | <code>Integer</code> | Macro's number (0-15) |
 
-  
+
 ```js
 iracing.execChatMacro(1) // macro 1
 ```
@@ -211,99 +237,111 @@ iracing.execChatMacro(1) // macro 1
 #### iracing.execPitCmd(cmd, [arg])
 Execute pit command
 
-**Kind**: instance method of [<code>iracing</code>](#iracing)  
+**Kind**: instance method of [<code>iracing</code>](#iracing)
 
 | Param | Type | Description |
 | --- | --- | --- |
 | cmd | [<code>PitCommand</code>](#IrSdkConsts.PitCommand) |  |
 | [arg] | <code>Integer</code> | Command argument, if needed |
 
-  
+
 ```js
-// full tank, no tires, no tear offiracing.execPitCmd('clear')iracing.execPitCmd('fuel', 999) // 999 litersiracing.execPitCmd('lf') // new left frontiracing.execPitCmd('lr', 200) // new left rear, 200 kPa
+// full tank, no tires, no tear off
+iracing.execPitCmd('clear')
+iracing.execPitCmd('fuel', 999) // 999 liters
+iracing.execPitCmd('lf') // new left front
+iracing.execPitCmd('lr', 200) // new left rear, 200 kPa
 ```
 <a name="iracing+execTelemetryCmd"></a>
 
 #### iracing.execTelemetryCmd(cmd)
 Control telemetry logging (ibt file)
 
-**Kind**: instance method of [<code>iracing</code>](#iracing)  
+**Kind**: instance method of [<code>iracing</code>](#iracing)
 
 | Param | Type | Description |
 | --- | --- | --- |
 | cmd | [<code>TelemCommand</code>](#IrSdkConsts.TelemCommand) | Command: start/stop/restart |
 
-  
+
 ```js
 iracing.execTelemetryCmd('restart')
 ```
+<a name="iracing+stop"></a>
+
+#### iracing.stop()
+Stop polling and release shared memory. Call init() to start again.
+
+**Kind**: instance method of [<code>iracing</code>](#iracing)
 <a name="iracing+event_TelemetryDescription"></a>
 
 #### "TelemetryDescription"
-Telemetry description, contains description of available telemetry values
+Descriptions of the available telemetry variables
 
-**Kind**: event emitted by [<code>iracing</code>](#iracing)  
-  
-```js
-iracing.on('TelemetryDescription', function (data) {  console.log(evt)})
-```
+**Kind**: event emitted by [<code>iracing</code>](#iracing)
 <a name="iracing+event_Telemetry"></a>
 
 #### "Telemetry"
 Telemetry update
 
-**Kind**: event emitted by [<code>iracing</code>](#iracing)  
-  
+**Kind**: event emitted by [<code>iracing</code>](#iracing)
+
 ```js
-iracing.on('Telemetry', function (evt) {  console.log(evt)})
+iracing.on('Telemetry', evt => console.log(evt.values.RPM))
 ```
 <a name="iracing+event_SessionInfo"></a>
 
 #### "SessionInfo"
-SessionInfo update
+Parsed session update
 
-**Kind**: event emitted by [<code>iracing</code>](#iracing)  
-  
+**Kind**: event emitted by [<code>iracing</code>](#iracing)
+
 ```js
-iracing.on('SessionInfo', function (evt) {  console.log(evt)})
+iracing.on('SessionInfo', evt => console.log(evt.data))
 ```
 <a name="iracing+event_update"></a>
 
 #### "update"
 any update event
 
-**Kind**: event emitted by [<code>iracing</code>](#iracing)  
-  
+**Kind**: event emitted by [<code>iracing</code>](#iracing)
+
 ```js
-iracing.on('update', function (evt) {  console.log(evt)})
+iracing.on('update', function (evt) {
+  console.log(evt)
+})
 ```
 <a name="iracing+event_Connected"></a>
 
 #### "Connected"
 iRacing, sim, is started
 
-**Kind**: event emitted by [<code>iracing</code>](#iracing)  
-  
+**Kind**: event emitted by [<code>iracing</code>](#iracing)
+
 ```js
-iracing.on('Connected', function (evt) {  console.log(evt)})
+iracing.on('Connected', function (evt) {
+  console.log(evt)
+})
 ```
 <a name="iracing+event_Disconnected"></a>
 
 #### "Disconnected"
 iRacing, sim, was closed
 
-**Kind**: event emitted by [<code>iracing</code>](#iracing)  
-  
+**Kind**: event emitted by [<code>iracing</code>](#iracing)
+
 ```js
-iracing.on('Disconnected', function (evt) {  console.log(evt)})
+iracing.on('Disconnected', function (evt) {
+  console.log(evt)
+})
 ```
 <a name="iracing..sessionInfoParser"></a>
 
 #### iracing~sessionInfoParser ⇒ <code>Object</code>
 Parser for SessionInfo YAML
 
-**Kind**: inner typedef of [<code>iracing</code>](#iracing)  
-**Returns**: <code>Object</code> - parsed session info  
+**Kind**: inner typedef of [<code>iracing</code>](#iracing)<br>
+**Returns**: <code>Object</code> - parsed session info
 
 | Param | Type | Description |
 | --- | --- | --- |
@@ -314,10 +352,10 @@ Parser for SessionInfo YAML
 ### IrSdkConsts
 IrSdkConsts, iRacing SDK constants/enums.
 
-**Kind**: global constant  
-  
+**Kind**: global constant
+
 ```js
-var IrSdkConsts = require('node-irsdk').getInstance().Consts
+const IrSdkConsts = require('iracing-sdk-js').getInstance().Consts
 ```
 
 * [IrSdkConsts](#IrSdkConsts)
@@ -329,6 +367,7 @@ var IrSdkConsts = require('node-irsdk').getInstance().Consts
     * [.ReloadTexturesMode](#IrSdkConsts.ReloadTexturesMode)
     * [.ChatCommand](#IrSdkConsts.ChatCommand)
     * [.PitCommand](#IrSdkConsts.PitCommand)
+    * [.VideoCaptureMode](#IrSdkConsts.VideoCaptureMode)
     * [.TelemCommand](#IrSdkConsts.TelemCommand)
     * [.CamFocusAt](#IrSdkConsts.CamFocusAt)
 
@@ -337,7 +376,7 @@ var IrSdkConsts = require('node-irsdk').getInstance().Consts
 #### IrSdkConsts.BroadcastMsg
 Available command messages.
 
-**Kind**: static enum of [<code>IrSdkConsts</code>](#IrSdkConsts)  
+**Kind**: static enum of [<code>IrSdkConsts</code>](#IrSdkConsts)<br>
 **Properties**
 
 | Name | Default | Description |
@@ -350,11 +389,13 @@ Available command messages.
 | ReplaySearch | <code>5</code> | Search things from replay, args: RpySrchMode, unused, unused |
 | ReplaySetState | <code>6</code> | Set replay state, args: RpyStateMode, unused, unused |
 | ReloadTextures | <code>7</code> | Reload textures, args: ReloadTexturesMode, carIdx, unused |
-| ChatComand | <code>8</code> | Chat commands, args: ChatCommand, subCommand, unused |
+| ChatCommand | <code>8</code> | Chat commands, args: ChatCommand, subCommand, unused |
+| ChatComand | <code>8</code> | Legacy spelling of ChatCommand |
 | PitCommand | <code>9</code> | Pit commands, args: PitCommand, parameter |
 | TelemCommand | <code>10</code> | Disk telemetry commands, args: TelemCommand, unused, unused |
 | FFBCommand | <code>11</code> | *not supported by node-irsdk**: Change FFB settings, args:  FFBCommandMode, value (float, high, low) |
 | ReplaySearchSessionTime | <code>12</code> | Search by timestamp, args: sessionNum, sessionTimeMS (high, low) |
+| VideoCapture | <code>13</code> | Screenshot and video commands, args: VideoCaptureMode |
 
 <a name="IrSdkConsts.CameraState"></a>
 
@@ -362,7 +403,7 @@ Available command messages.
 Camera state
     Camera state is bitfield; use these values to compose a new state.
 
-**Kind**: static enum of [<code>IrSdkConsts</code>](#IrSdkConsts)  
+**Kind**: static enum of [<code>IrSdkConsts</code>](#IrSdkConsts)<br>
 **Properties**
 
 | Name | Default | Description |
@@ -380,7 +421,7 @@ Camera state
 <a name="IrSdkConsts.RpyPosMode"></a>
 
 #### IrSdkConsts.RpyPosMode
-**Kind**: static enum of [<code>IrSdkConsts</code>](#IrSdkConsts)  
+**Kind**: static enum of [<code>IrSdkConsts</code>](#IrSdkConsts)<br>
 **Properties**
 
 | Name | Default | Description |
@@ -392,26 +433,26 @@ Camera state
 <a name="IrSdkConsts.RpySrchMode"></a>
 
 #### IrSdkConsts.RpySrchMode
-**Kind**: static enum of [<code>IrSdkConsts</code>](#IrSdkConsts)  
+**Kind**: static enum of [<code>IrSdkConsts</code>](#IrSdkConsts)<br>
 **Properties**
 
 | Name | Default |
 | --- | --- |
-| ToStart | <code>0</code> | 
-| ToEnd | <code>1</code> | 
-| PrevSession | <code>2</code> | 
-| NextSession | <code>3</code> | 
-| PrevLap | <code>4</code> | 
-| NextLap | <code>5</code> | 
-| PrevFrame | <code>6</code> | 
-| NextFrame | <code>7</code> | 
-| PrevIncident | <code>8</code> | 
-| NextIncident | <code>9</code> | 
+| ToStart | <code>0</code> |
+| ToEnd | <code>1</code> |
+| PrevSession | <code>2</code> |
+| NextSession | <code>3</code> |
+| PrevLap | <code>4</code> |
+| NextLap | <code>5</code> |
+| PrevFrame | <code>6</code> |
+| NextFrame | <code>7</code> |
+| PrevIncident | <code>8</code> |
+| NextIncident | <code>9</code> |
 
 <a name="IrSdkConsts.RpyStateMode"></a>
 
 #### IrSdkConsts.RpyStateMode
-**Kind**: static enum of [<code>IrSdkConsts</code>](#IrSdkConsts)  
+**Kind**: static enum of [<code>IrSdkConsts</code>](#IrSdkConsts)<br>
 **Properties**
 
 | Name | Default | Description |
@@ -421,18 +462,18 @@ Camera state
 <a name="IrSdkConsts.ReloadTexturesMode"></a>
 
 #### IrSdkConsts.ReloadTexturesMode
-**Kind**: static enum of [<code>IrSdkConsts</code>](#IrSdkConsts)  
+**Kind**: static enum of [<code>IrSdkConsts</code>](#IrSdkConsts)<br>
 **Properties**
 
 | Name | Default |
 | --- | --- |
-| All | <code>0</code> | 
-| CarIdx | <code>1</code> | 
+| All | <code>0</code> |
+| CarIdx | <code>1</code> |
 
 <a name="IrSdkConsts.ChatCommand"></a>
 
 #### IrSdkConsts.ChatCommand
-**Kind**: static enum of [<code>IrSdkConsts</code>](#IrSdkConsts)  
+**Kind**: static enum of [<code>IrSdkConsts</code>](#IrSdkConsts)<br>
 **Properties**
 
 | Name | Default | Description |
@@ -445,7 +486,7 @@ Camera state
 <a name="IrSdkConsts.PitCommand"></a>
 
 #### IrSdkConsts.PitCommand
-**Kind**: static enum of [<code>IrSdkConsts</code>](#IrSdkConsts)  
+**Kind**: static enum of [<code>IrSdkConsts</code>](#IrSdkConsts)<br>
 **Properties**
 
 | Name | Default | Description |
@@ -462,11 +503,27 @@ Camera state
 | ClearWS | <code>9</code> | Disable clear windshield |
 | ClearFR | <code>10</code> | Disable fast repair |
 | ClearFuel | <code>11</code> | Disable refueling |
+| TC | <code>12</code> | Select tire compound by index |
+
+<a name="IrSdkConsts.VideoCaptureMode"></a>
+
+#### IrSdkConsts.VideoCaptureMode
+**Kind**: static enum of [<code>IrSdkConsts</code>](#IrSdkConsts)<br>
+**Properties**
+
+| Name | Default |
+| --- | --- |
+| TriggerScreenShot | <code>0</code> |
+| StartVideoCapture | <code>1</code> |
+| EndVideoCapture | <code>2</code> |
+| ToggleVideoCapture | <code>3</code> |
+| ShowVideoTimer | <code>4</code> |
+| HideVideoTimer | <code>5</code> |
 
 <a name="IrSdkConsts.TelemCommand"></a>
 
 #### IrSdkConsts.TelemCommand
-**Kind**: static enum of [<code>IrSdkConsts</code>](#IrSdkConsts)  
+**Kind**: static enum of [<code>IrSdkConsts</code>](#IrSdkConsts)<br>
 **Properties**
 
 | Name | Default | Description |
@@ -480,7 +537,7 @@ Camera state
 #### IrSdkConsts.CamFocusAt
 When switching camera, these can be used instead of car number / position
 
-**Kind**: static enum of [<code>IrSdkConsts</code>](#IrSdkConsts)  
+**Kind**: static enum of [<code>IrSdkConsts</code>](#IrSdkConsts)<br>
 **Properties**
 
 | Name | Default | Description |
@@ -495,22 +552,25 @@ When switching camera, these can be used instead of car number / position
 ### setState(state)
 Change camera tool state
 
-**Kind**: global function  
+**Kind**: global function
 
 | Param | Type | Description |
 | --- | --- | --- |
 | state | [<code>CameraState</code>](#IrSdkConsts.CameraState) | new state |
 
-  
+
 ```js
-// hide UI and enable mouse aimvar States = iracing.Consts.CameraStatevar state = States.CamToolActive | States.UIHidden | States.UseMouseAimModeiracing.camControls.setState(state)
+// hide UI and enable mouse aim
+var States = iracing.Consts.CameraState
+var state = States.CamToolActive | States.UIHidden | States.UseMouseAimMode
+iracing.camControls.setState(state)
 ```
 <a name="switchToCar"></a>
 
 ### switchToCar(carNum, [camGroupNum], [camNum])
 Switch camera, focus on car
 
-**Kind**: global function  
+**Kind**: global function
 
 | Param | Type | Description |
 | --- | --- | --- |
@@ -518,31 +578,35 @@ Switch camera, focus on car
 | [camGroupNum] | <code>Integer</code> | Select camera group |
 | [camNum] | <code>Integer</code> | Select camera |
 
-  
+
 ```js
-// show car #2iracing.camControls.switchToCar(2)
-      
+// show car #2
+iracing.camControls.switchToCar(2)
+
 ```
-  
+
 ```js
-// show car #02iracing.camControls.switchToCar('02')
-      
+// show car #02
+iracing.camControls.switchToCar('02')
+
 ```
-  
+
 ```js
-// show leaderiracing.camControls.switchToCar('leader')
-      
+// show leader
+iracing.camControls.switchToCar('leader')
+
 ```
-  
+
 ```js
-// show car #2 using cam group 3iracing.camControls.switchToCar(2, 3)
+// show car #2 using cam group 3
+iracing.camControls.switchToCar(2, 3)
 ```
 <a name="switchToPos"></a>
 
 ### switchToPos(position, [camGroupNum], [camNum])
 Switch camera, focus on position
 
-**Kind**: global function  
+**Kind**: global function
 
 | Param | Type | Description |
 | --- | --- | --- |
@@ -550,7 +614,7 @@ Switch camera, focus on position
 | [camGroupNum] | <code>Integer</code> | Select camera group |
 | [camNum] | <code>Integer</code> | Select camera |
 
-  
+
 ```js
 iracing.camControls.switchToPos(2) // show P2
 ```
@@ -559,8 +623,8 @@ iracing.camControls.switchToPos(2) // show P2
 ### play()
 Play replay
 
-**Kind**: global function  
-  
+**Kind**: global function
+
 ```js
 iracing.playbackControls.play()
 ```
@@ -569,8 +633,8 @@ iracing.playbackControls.play()
 ### pause()
 Pause replay
 
-**Kind**: global function  
-  
+**Kind**: global function
+
 ```js
 iracing.playbackControls.pause()
 ```
@@ -579,13 +643,13 @@ iracing.playbackControls.pause()
 ### fastForward([speed])
 fast-forward replay
 
-**Kind**: global function  
+**Kind**: global function
 
 | Param | Type | Default | Description |
 | --- | --- | --- | --- |
 | [speed] | <code>Integer</code> | <code>2</code> | FF speed, something between 2-16 works |
 
-  
+
 ```js
 iracing.playbackControls.fastForward() // double speed FF
 ```
@@ -594,13 +658,13 @@ iracing.playbackControls.fastForward() // double speed FF
 ### rewind([speed])
 rewind replay
 
-**Kind**: global function  
+**Kind**: global function
 
 | Param | Type | Default | Description |
 | --- | --- | --- | --- |
 | [speed] | <code>Integer</code> | <code>2</code> | RW speed, something between 2-16 works |
 
-  
+
 ```js
 iracing.playbackControls.rewind() // double speed RW
 ```
@@ -609,13 +673,13 @@ iracing.playbackControls.rewind() // double speed RW
 ### slowForward([divider])
 slow-forward replay, slow motion
 
-**Kind**: global function  
+**Kind**: global function
 
 | Param | Type | Default | Description |
 | --- | --- | --- | --- |
 | [divider] | <code>Integer</code> | <code>2</code> | divider of speed, something between 2-17 works |
 
-  
+
 ```js
 iracing.playbackControls.slowForward(2) // half speed
 ```
@@ -624,13 +688,13 @@ iracing.playbackControls.slowForward(2) // half speed
 ### slowBackward([divider])
 slow-backward replay, reverse slow motion
 
-**Kind**: global function  
+**Kind**: global function
 
 | Param | Type | Default | Description |
 | --- | --- | --- | --- |
 | [divider] | <code>Integer</code> | <code>2</code> | divider of speed, something between 2-17 works |
 
-  
+
 ```js
 iracing.playbackControls.slowBackward(2) // half speed RW
 ```
@@ -639,13 +703,13 @@ iracing.playbackControls.slowBackward(2) // half speed RW
 ### search(searchMode)
 Search things from replay
 
-**Kind**: global function  
+**Kind**: global function
 
 | Param | Type | Description |
 | --- | --- | --- |
 | searchMode | [<code>RpySrchMode</code>](#IrSdkConsts.RpySrchMode) | what to search |
 
-  
+
 ```js
 iracing.playbackControls.search('nextIncident')
 ```
@@ -654,48 +718,49 @@ iracing.playbackControls.search('nextIncident')
 ### searchTs(sessionNum, sessionTimeMS)
 Search timestamp
 
-**Kind**: global function  
+**Kind**: global function
 
 | Param | Type | Description |
 | --- | --- | --- |
 | sessionNum | <code>Integer</code> | Session number |
 | sessionTimeMS | <code>Integer</code> | Session time in milliseconds |
 
-  
+
 ```js
-// jump to 2nd minute of 3rd sessioniracing.playbackControls.searchTs(2, 2*60*1000)
+// jump to 2nd minute of 3rd session
+iracing.playbackControls.searchTs(2, 2*60*1000)
 ```
 <a name="searchFrame"></a>
 
 ### searchFrame(frameNum, rpyPosMode)
 Go to frame. Frame counting can be relative to begin, end or current.
 
-**Kind**: global function  
+**Kind**: global function
 
 | Param | Type | Description |
 | --- | --- | --- |
 | frameNum | <code>Integer</code> | Frame number |
 | rpyPosMode | [<code>RpyPosMode</code>](#IrSdkConsts.RpyPosMode) | Is frame number relative to begin, end or current frame |
 
-  
+
 ```js
 iracing.playbackControls.searchFrame(1, 'current') // go to 1 frame forward
 ```
 
 ## Development
 
-To develop `iracing-sdk-js` itself, you need working working installation of [node-gyp](https://github.com/nodejs/node-gyp#on-windows).
+Run `npm ci` in the checkout to install the locked dependencies and build the native addon.
 
-Useful commands:
-
-* `yarn rebuild` rebuilds binary addon
-* `yarn test` runs mocked tests
-* `yarn smoke-tests` runs tests that requires iRacing to be running
-* `yarn ready` runs all tests and updates docs
+* `npm test` runs the offline JavaScript, native snapshot and TypeScript checks.
+* `npm run smoke-test` checks live telemetry and session data. It fails after 15 seconds without a loaded session or replay.
+* `npm run rebuild` recompiles the addon.
+* `npm run ready` rebuilds, runs offline checks and regenerates the README.
+* `npm run write-samples` refreshes the sample JSON with live data and replaces driver names and account identifiers. Review the output before sharing.
+* `npm run prepare-release` runs the offline checks, live smoke test, sample refresh, type checks against the new samples, dependency audit and package preview. Use a private Test Drive. This command does not publish or tag a release.
 
 ## License
 
-Released under the [MIT License](https://github.com/friss/iracing-sdk-js/blob/main/LICENSE.md).
+Released under the [MIT License](https://github.com/friss/iracing-sdk-js/blob/main/LICENSE).
 
 ## Credits
 Originally based on [node-irsdk](https://github.com/apihlaja/node-irsdk) by [apihlaja](https://github.com/apihlaja).

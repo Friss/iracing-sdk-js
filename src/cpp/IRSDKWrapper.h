@@ -2,70 +2,56 @@
 
 #include "irsdk/irsdk_defines.h"
 #include "platform/platform.h"
-#include <time.h>
-#include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
 namespace NodeIrSdk
 {
+  // Both the live mapping and recorded telemetry use offsets from byte zero.
+  struct MemoryView
+  {
+    const char *bytes;
+    size_t size;
+
+    bool contains(int offset, size_t length) const;
+    bool connected() const;
+  };
+
+  class Reader
+  {
+  public:
+    bool updateTelemetry(MemoryView view);
+    bool updateSessionInfo(MemoryView view);
+
+    const std::string &sessionInfo() const { return session; }
+    const std::vector<irsdk_varHeader> &headers() const { return variables; }
+    const char *data() const { return row.data(); }
+
+  private:
+    bool readHeaders(MemoryView view, const irsdk_header &header);
+    std::optional<int> lastTick;
+    std::optional<int> lastSessionUpdate;
+    int headerOffset = 0;
+    std::vector<irsdk_varHeader> variables;
+    std::vector<char> row;
+    std::string session;
+  };
 
   class IRSDKWrapper
   {
   public:
-    IRSDKWrapper();
-    ~IRSDKWrapper();
-
     bool startup();
     void shutdown();
-
-    bool isInitialized() const;
-    bool isConnected() const;
-
-    bool updateTelemetry();   // returns true if telemetry update available
-    bool updateSessionInfo(); // returns true if session info update available
-
-    const std::string getSessionInfo() const; // returns yaml string
-
-    struct TelemetryVar
+    bool isInitialized() const { return sharedMem.isOpen(); }
+    MemoryView view() const
     {
-      irsdk_varHeader *header;
-      irsdk_VarType type;
-
-      union
-      { // choose correct based on irsdk_VarType
-        char *value;
-        float *floatValue;
-        int *intValue;
-        bool *boolValue;
-        double *doubleValue;
-      };
-
-      TelemetryVar(irsdk_varHeader *varHeader);
-      ~TelemetryVar();
-    };
-
-    const std::vector<irsdk_varHeader *> getVarHeaders() const;
-
-    bool getVarVal(TelemetryVar &var) const;
-
-    double getLastTelemetryUpdateTS() const; // returns JS compatible TS
+      return {static_cast<const char *>(sharedMem.getData()), sharedMem.size()};
+    }
+    Reader reader;
 
   private:
-    platform::SharedMemory sharedMem_;
-    platform::Event dataEvent_;
-    const irsdk_header *pHeader;
-    int lastTickCount;
-    int lastSessionInfoUpdate;
-    time_t lastValidTime;
-    char *data;
-    int dataLen;
-    std::string sessionInfoStr;
-
-    std::vector<irsdk_varHeader *> varHeadersArr;
-
-    void updateVarHeaders(); // updates map and vector
-    const char *getSessionInfoStr() const;
+    platform::SharedMemory sharedMem;
+    platform::Event dataEvent;
   };
-
-} // namespace NodeIrSdk
+}

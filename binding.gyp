@@ -14,23 +14,13 @@
         "src/cpp/IrSdkBindingHelpers.cpp",
         "src/cpp/platform/platform.cpp"
       ],
-      "include_dirs": [
-        "<!(node -e \"require('nan')\")"
+      "dependencies": [
+        "<!(node -p \"require('node-addon-api').targets\"):node_addon_api_except_all"
       ],
+      "defines": ["NAPI_VERSION=9"],
       "default_configuration": "Release",
       "conditions": [
-        ["OS=='win'", {
-          "configurations": {
-            "Release": {
-              "msvs_settings": {
-                "VCCLCompilerTool": {
-                  "ExceptionHandling": 1
-                }
-              }
-            }
-          }
-        }],
-        ["OS!='win'", {
+        ["OS=='linux'", {
           "libraries": [
             "-lrt",
             "-lpthread"

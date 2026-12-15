@@ -398,138 +398,12 @@
     "count": 1,
     "type": "int"
   },
-  "CarIdxLap": {
-    "name": "CarIdxLap",
-    "desc": "Laps started by car index",
+  "OnPitRoad": {
+    "name": "OnPitRoad",
+    "desc": "Is the player car on pit road between the cones",
     "unit": "",
-    "count": 64,
-    "type": "int"
-  },
-  "CarIdxLapCompleted": {
-    "name": "CarIdxLapCompleted",
-    "desc": "Laps completed by car index",
-    "unit": "",
-    "count": 64,
-    "type": "int"
-  },
-  "CarIdxLapDistPct": {
-    "name": "CarIdxLapDistPct",
-    "desc": "Percentage distance around lap by car index",
-    "unit": "%",
-    "count": 64,
-    "type": "float"
-  },
-  "CarIdxTrackSurface": {
-    "name": "CarIdxTrackSurface",
-    "desc": "Track surface type by car index",
-    "unit": "irsdk_TrkLoc",
-    "count": 64,
-    "type": "int"
-  },
-  "CarIdxTrackSurfaceMaterial": {
-    "name": "CarIdxTrackSurfaceMaterial",
-    "desc": "Track surface material type by car index",
-    "unit": "irsdk_TrkSurf",
-    "count": 64,
-    "type": "int"
-  },
-  "CarIdxOnPitRoad": {
-    "name": "CarIdxOnPitRoad",
-    "desc": "On pit road between the cones by car index",
-    "unit": "",
-    "count": 64,
+    "count": 1,
     "type": "bool"
-  },
-  "CarIdxPosition": {
-    "name": "CarIdxPosition",
-    "desc": "Cars position in race by car index",
-    "unit": "",
-    "count": 64,
-    "type": "int"
-  },
-  "CarIdxClassPosition": {
-    "name": "CarIdxClassPosition",
-    "desc": "Cars class position in race by car index",
-    "unit": "",
-    "count": 64,
-    "type": "int"
-  },
-  "CarIdxClass": {
-    "name": "CarIdxClass",
-    "desc": "Cars class id by car index",
-    "unit": "",
-    "count": 64,
-    "type": "int"
-  },
-  "CarIdxF2Time": {
-    "name": "CarIdxF2Time",
-    "desc": "Race time behind leader or fastest lap time otherwise",
-    "unit": "s",
-    "count": 64,
-    "type": "float"
-  },
-  "CarIdxEstTime": {
-    "name": "CarIdxEstTime",
-    "desc": "Estimated time to reach current location on track",
-    "unit": "s",
-    "count": 64,
-    "type": "float"
-  },
-  "CarIdxLastLapTime": {
-    "name": "CarIdxLastLapTime",
-    "desc": "Cars last lap time",
-    "unit": "s",
-    "count": 64,
-    "type": "float"
-  },
-  "CarIdxBestLapTime": {
-    "name": "CarIdxBestLapTime",
-    "desc": "Cars best lap time",
-    "unit": "s",
-    "count": 64,
-    "type": "float"
-  },
-  "CarIdxBestLapNum": {
-    "name": "CarIdxBestLapNum",
-    "desc": "Cars best lap number",
-    "unit": "",
-    "count": 64,
-    "type": "int"
-  },
-  "CarIdxTireCompound": {
-    "name": "CarIdxTireCompound",
-    "desc": "Cars current tire compound",
-    "unit": "",
-    "count": 64,
-    "type": "int"
-  },
-  "CarIdxQualTireCompound": {
-    "name": "CarIdxQualTireCompound",
-    "desc": "Cars Qual tire compound",
-    "unit": "",
-    "count": 64,
-    "type": "int"
-  },
-  "CarIdxQualTireCompoundLocked": {
-    "name": "CarIdxQualTireCompoundLocked",
-    "desc": "Cars Qual tire compound is locked-in",
-    "unit": "",
-    "count": 64,
-    "type": "bool"
-  },
-  "CarIdxFastRepairsUsed": {
-    "name": "CarIdxFastRepairsUsed",
-    "desc": "How many fast repairs each car has used",
-    "unit": "",
-    "count": 64,
-    "type": "int"
-  },
-  "CarIdxSessionFlags": {
-    "name": "CarIdxSessionFlags",
-    "desc": "Session flags for each player",
-    "unit": "irsdk_Flags",
-    "count": 64,
-    "type": "bitField"
   },
   "PaceMode": {
     "name": "PaceMode",
@@ -538,53 +412,207 @@
     "count": 1,
     "type": "int"
   },
+  "PaceStartZoneEnabled": {
+    "name": "PaceStartZoneEnabled",
+    "desc": "Pacing with start zone enabled",
+    "unit": "",
+    "count": 1,
+    "type": "bool"
+  },
+  "PaceFormUp": {
+    "name": "PaceFormUp",
+    "desc": "Pacing form up",
+    "unit": "",
+    "count": 1,
+    "type": "bool"
+  },
+  "PaceMaintainSpeed": {
+    "name": "PaceMaintainSpeed",
+    "desc": "Pacing maintain speed",
+    "unit": "",
+    "count": 1,
+    "type": "bool"
+  },
+  "PaceSpeedSlowDown": {
+    "name": "PaceSpeedSlowDown",
+    "desc": "Pacing speed slow down",
+    "unit": "",
+    "count": 1,
+    "type": "bool"
+  },
+  "CarIdxLap": {
+    "name": "CarIdxLap",
+    "desc": "Laps started by car index",
+    "unit": "",
+    "count": 72,
+    "type": "int"
+  },
+  "CarIdxLapCompleted": {
+    "name": "CarIdxLapCompleted",
+    "desc": "Laps completed by car index",
+    "unit": "",
+    "count": 72,
+    "type": "int"
+  },
+  "CarIdxLapDistPct": {
+    "name": "CarIdxLapDistPct",
+    "desc": "Percentage distance around lap by car index",
+    "unit": "%",
+    "count": 72,
+    "type": "float"
+  },
+  "CarIdxTrackSurface": {
+    "name": "CarIdxTrackSurface",
+    "desc": "Track surface type by car index",
+    "unit": "irsdk_TrkLoc",
+    "count": 72,
+    "type": "int"
+  },
+  "CarIdxTrackSurfaceMaterial": {
+    "name": "CarIdxTrackSurfaceMaterial",
+    "desc": "Track surface material type by car index",
+    "unit": "irsdk_TrkSurf",
+    "count": 72,
+    "type": "int"
+  },
+  "CarIdxOnPitRoad": {
+    "name": "CarIdxOnPitRoad",
+    "desc": "On pit road between the cones by car index",
+    "unit": "",
+    "count": 72,
+    "type": "bool"
+  },
+  "CarIdxPosition": {
+    "name": "CarIdxPosition",
+    "desc": "Cars position in race by car index",
+    "unit": "",
+    "count": 72,
+    "type": "int"
+  },
+  "CarIdxClassPosition": {
+    "name": "CarIdxClassPosition",
+    "desc": "Cars class position in race by car index",
+    "unit": "",
+    "count": 72,
+    "type": "int"
+  },
+  "CarIdxClass": {
+    "name": "CarIdxClass",
+    "desc": "Cars class id by car index",
+    "unit": "",
+    "count": 72,
+    "type": "int"
+  },
+  "CarIdxF2Time": {
+    "name": "CarIdxF2Time",
+    "desc": "Race time behind leader or fastest lap time otherwise",
+    "unit": "s",
+    "count": 72,
+    "type": "float"
+  },
+  "CarIdxEstTime": {
+    "name": "CarIdxEstTime",
+    "desc": "Estimated time to reach current location on track",
+    "unit": "s",
+    "count": 72,
+    "type": "float"
+  },
+  "CarIdxLastLapTime": {
+    "name": "CarIdxLastLapTime",
+    "desc": "Cars last lap time",
+    "unit": "s",
+    "count": 72,
+    "type": "float"
+  },
+  "CarIdxBestLapTime": {
+    "name": "CarIdxBestLapTime",
+    "desc": "Cars best lap time",
+    "unit": "s",
+    "count": 72,
+    "type": "float"
+  },
+  "CarIdxBestLapNum": {
+    "name": "CarIdxBestLapNum",
+    "desc": "Cars best lap number",
+    "unit": "",
+    "count": 72,
+    "type": "int"
+  },
+  "CarIdxTireCompound": {
+    "name": "CarIdxTireCompound",
+    "desc": "Cars current tire compound",
+    "unit": "",
+    "count": 72,
+    "type": "int"
+  },
+  "CarIdxQualTireCompound": {
+    "name": "CarIdxQualTireCompound",
+    "desc": "Cars Qual tire compound",
+    "unit": "",
+    "count": 72,
+    "type": "int"
+  },
+  "CarIdxQualTireCompoundLocked": {
+    "name": "CarIdxQualTireCompoundLocked",
+    "desc": "Cars Qual tire compound is locked-in",
+    "unit": "",
+    "count": 72,
+    "type": "bool"
+  },
+  "CarIdxFastRepairsUsed": {
+    "name": "CarIdxFastRepairsUsed",
+    "desc": "How many fast repairs each car has used",
+    "unit": "",
+    "count": 72,
+    "type": "int"
+  },
+  "CarIdxSessionFlags": {
+    "name": "CarIdxSessionFlags",
+    "desc": "Session flags for each player",
+    "unit": "irsdk_Flags",
+    "count": 72,
+    "type": "bitField"
+  },
   "CarIdxPaceLine": {
     "name": "CarIdxPaceLine",
     "desc": "What line cars are pacing in  or -1 if not pacing",
     "unit": "",
-    "count": 64,
+    "count": 72,
     "type": "int"
   },
   "CarIdxPaceRow": {
     "name": "CarIdxPaceRow",
     "desc": "What row cars are pacing in  or -1 if not pacing",
     "unit": "",
-    "count": 64,
+    "count": 72,
     "type": "int"
   },
   "CarIdxPaceFlags": {
     "name": "CarIdxPaceFlags",
     "desc": "Pacing status flags for each car",
     "unit": "irsdk_PaceFlags",
-    "count": 64,
+    "count": 72,
     "type": "bitField"
-  },
-  "OnPitRoad": {
-    "name": "OnPitRoad",
-    "desc": "Is the player car on pit road between the cones",
-    "unit": "",
-    "count": 1,
-    "type": "bool"
   },
   "CarIdxSteer": {
     "name": "CarIdxSteer",
     "desc": "Steering wheel angle by car index",
     "unit": "rad",
-    "count": 64,
+    "count": 72,
     "type": "float"
   },
   "CarIdxRPM": {
     "name": "CarIdxRPM",
     "desc": "Engine rpm by car index",
     "unit": "revs/min",
-    "count": 64,
+    "count": 72,
     "type": "float"
   },
   "CarIdxGear": {
     "name": "CarIdxGear",
     "desc": "-1=reverse  0=neutral  1..n=current gear by car index",
     "unit": "",
-    "count": 64,
+    "count": 72,
     "type": "int"
   },
   "SteeringWheelAngle": {
@@ -1417,14 +1445,14 @@
     "name": "CarIdxP2P_Status",
     "desc": "Push2Pass active or not",
     "unit": "",
-    "count": 64,
+    "count": 72,
     "type": "bool"
   },
   "CarIdxP2P_Count": {
     "name": "CarIdxP2P_Count",
     "desc": "Push2Pass count of usage (or remaining in Race)",
     "unit": "",
-    "count": 64,
+    "count": 72,
     "type": "int"
   },
   "P2P_Status": {
@@ -2022,83 +2050,6 @@
     "count": 1,
     "type": "float"
   },
-  "FuelUsePerHour": {
-    "name": "FuelUsePerHour",
-    "desc": "Engine fuel used instantaneous",
-    "unit": "kg/h",
-    "count": 1,
-    "type": "float"
-  },
-  "Voltage": {
-    "name": "Voltage",
-    "desc": "Engine voltage",
-    "unit": "V",
-    "count": 1,
-    "type": "float"
-  },
-  "WaterTemp": {
-    "name": "WaterTemp",
-    "desc": "Engine coolant temp",
-    "unit": "C",
-    "count": 1,
-    "type": "float"
-  },
-  "WaterLevel": {
-    "name": "WaterLevel",
-    "desc": "Engine coolant level",
-    "unit": "l",
-    "count": 1,
-    "type": "float"
-  },
-  "FuelPress": {
-    "name": "FuelPress",
-    "desc": "Engine fuel pressure",
-    "unit": "bar",
-    "count": 1,
-    "type": "float"
-  },
-  "OilTemp": {
-    "name": "OilTemp",
-    "desc": "Engine oil temperature",
-    "unit": "C",
-    "count": 1,
-    "type": "float"
-  },
-  "OilPress": {
-    "name": "OilPress",
-    "desc": "Engine oil pressure",
-    "unit": "bar",
-    "count": 1,
-    "type": "float"
-  },
-  "OilLevel": {
-    "name": "OilLevel",
-    "desc": "Engine oil level",
-    "unit": "l",
-    "count": 1,
-    "type": "float"
-  },
-  "ManifoldPress": {
-    "name": "ManifoldPress",
-    "desc": "Engine manifold pressure",
-    "unit": "bar",
-    "count": 1,
-    "type": "float"
-  },
-  "FuelLevel": {
-    "name": "FuelLevel",
-    "desc": "Liters of fuel remaining",
-    "unit": "l",
-    "count": 1,
-    "type": "float"
-  },
-  "Engine0_RPM": {
-    "name": "Engine0_RPM",
-    "desc": "Engine0Engine rpm",
-    "unit": "revs/min",
-    "count": 1,
-    "type": "float"
-  },
   "RRbrakeLinePress": {
     "name": "RRbrakeLinePress",
     "desc": "RR brake line pressure",
@@ -2222,6 +2173,83 @@
     "name": "LRwearR",
     "desc": "LR tire right percent tread remaining",
     "unit": "%",
+    "count": 1,
+    "type": "float"
+  },
+  "FuelUsePerHour": {
+    "name": "FuelUsePerHour",
+    "desc": "Engine fuel used instantaneous",
+    "unit": "kg/h",
+    "count": 1,
+    "type": "float"
+  },
+  "Voltage": {
+    "name": "Voltage",
+    "desc": "Engine voltage",
+    "unit": "V",
+    "count": 1,
+    "type": "float"
+  },
+  "WaterTemp": {
+    "name": "WaterTemp",
+    "desc": "Engine coolant temp",
+    "unit": "C",
+    "count": 1,
+    "type": "float"
+  },
+  "WaterLevel": {
+    "name": "WaterLevel",
+    "desc": "Engine coolant level",
+    "unit": "l",
+    "count": 1,
+    "type": "float"
+  },
+  "FuelPress": {
+    "name": "FuelPress",
+    "desc": "Engine fuel pressure",
+    "unit": "bar",
+    "count": 1,
+    "type": "float"
+  },
+  "OilTemp": {
+    "name": "OilTemp",
+    "desc": "Engine oil temperature",
+    "unit": "C",
+    "count": 1,
+    "type": "float"
+  },
+  "OilPress": {
+    "name": "OilPress",
+    "desc": "Engine oil pressure",
+    "unit": "bar",
+    "count": 1,
+    "type": "float"
+  },
+  "OilLevel": {
+    "name": "OilLevel",
+    "desc": "Engine oil level",
+    "unit": "l",
+    "count": 1,
+    "type": "float"
+  },
+  "ManifoldPress": {
+    "name": "ManifoldPress",
+    "desc": "Engine manifold pressure",
+    "unit": "bar",
+    "count": 1,
+    "type": "float"
+  },
+  "FuelLevel": {
+    "name": "FuelLevel",
+    "desc": "Liters of fuel remaining",
+    "unit": "l",
+    "count": 1,
+    "type": "float"
+  },
+  "Engine0_RPM": {
+    "name": "Engine0_RPM",
+    "desc": "Engine0Engine rpm",
+    "unit": "revs/min",
     "count": 1,
     "type": "float"
   },

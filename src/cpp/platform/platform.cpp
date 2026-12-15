@@ -11,12 +11,15 @@
 namespace platform
 {
 
-    SharedMemory::SharedMemory() : handle_(0), data_(nullptr), size_(0)
+    SharedMemory::SharedMemory() : handle_(), data_(nullptr), size_(0)
 #ifdef _WIN32
                                    ,
                                    fileMapping_(NULL)
 #endif
     {
+#ifndef _WIN32
+        handle_ = -1;
+#endif
     }
 
     SharedMemory::~SharedMemory()
@@ -33,7 +36,14 @@ namespace platform
             return false;
         }
         data_ = MapViewOfFile(fileMapping_, FILE_MAP_READ, 0, 0, 0);
-        return data_ != nullptr;
+        MEMORY_BASIC_INFORMATION region{};
+        if (!data_ || !VirtualQuery(data_, &region, sizeof(region)))
+        {
+            close();
+            return false;
+        }
+        size_ = region.RegionSize;
+        return true;
     }
 #else
 
@@ -67,6 +77,7 @@ namespace platform
         data_ = mmap(nullptr, size_, PROT_READ, MAP_SHARED, handle_, 0);
         if (data_ == MAP_FAILED)
         {
+            data_ = nullptr;
             close();
             return false;
         }
@@ -75,6 +86,7 @@ namespace platform
 #endif
     void SharedMemory::close()
     {
+        size_ = 0;
 #ifdef _WIN32
         if (data_)
         {
@@ -184,6 +196,8 @@ namespace platform
         clock_gettime(CLOCK_REALTIME, &ts);
         ts.tv_sec += timeoutMs / 1000;
         ts.tv_nsec += (timeoutMs % 1000) * 1000000;
+        ts.tv_sec += ts.tv_nsec / 1000000000;
+        ts.tv_nsec %= 1000000000;
 
         return sem_timedwait(handle_, &ts) == 0;
 #endif

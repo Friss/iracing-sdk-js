@@ -6,15 +6,37 @@
 
 **iracing-sdk-js** provides data access (live telemetry and session info) and most of the available commands. You can find some usage examples in the [examples](https://github.com/friss/iracing-sdk-js/tree/main/examples) directory, and there are some [data samples](https://github.com/friss/iracing-sdk-js/tree/main/sample-data) too.
 
-Latest tested iRacing version: *2025 Season 4*
+Tested with [iRacing 2027 Season 1](https://support.iracing.com/support/solutions/articles/31000180089-2027-season-1-initial-release-notes-2026-12-08-01-) (build `2026.12.08.01`) in a Windows Test Drive. The session reader accepts UTF-8 and falls back to Latin-1 for older data. Car arrays follow each variable's reported count. Use `values.CarIdxLap.length` or `telemetryDescription.CarIdxLap.count` instead of assuming 64 cars.
 
 ## Installing
 
-Make sure you are running [Node.js](https://nodejs.org/) v21 x64 or later. (Currently requires Node 21 for latest node test runner implementation, but should work with Node 20 too.)
+Use x64 Node.js 22.9 or later. Installation compiles the Node-API addon locally. On Windows, install Python and the **Desktop development with C++** workload in Visual Studio 2022 or Build Tools, including a Windows SDK. See the [node-gyp setup instructions](https://github.com/nodejs/node-gyp#on-windows).
 
-`npm install --save iracing-sdk-js`
+With Python 3.12, use an npm release that bundles node-gyp 10 or later. npm 10.9.2 works. If installation reports a missing `distutils` module, check whether an older global npm is ahead of Node's bundled npm on your PATH.
 
-`yarn add iracing-sdk-js --save`
+```sh
+npm install iracing-sdk-js
+```
+
+Load a Test Drive or replay in iRacing and run this example to read one frame.
+
+```js
+const iracing = require('iracing-sdk-js').init({ telemetryUpdateInterval: 16 });
+iracing.once('Telemetry', ({ values }) => {
+  console.log(values.SessionTick, values.Speed, values.CarIdxLap.length);
+  iracing.stop();
+});
+```
+
+The SDK retries every 10 seconds while iRacing is unavailable. Disconnecting clears cached data. Call `stop()` to release the connection and stop retries. A subsequent `init()` creates a fresh instance.
+
+## Migrating to 2.0
+
+* The minimum Node version is 22.9. Reinstall the package to build the Node-API addon.
+* Use the typed event names with their exact capitalization. A custom session parser determines the session type on the instance returned by `init()`. Keep that instance when using a custom parser.
+* Check optional setup sections and vehicle-specific telemetry before reading them. Unknown integer enums remain numeric, so handle numbers alongside known string labels.
+* Incident labels use the reported penalty when available. The loss-of-control label is now `OutOfControl`. Pace flags include `PaceFlagsWavedAround` and no longer duplicate `PaceFlagsFreePass`.
+* A disconnect clears cached telemetry and session data before listeners run. Keep the preceding frame yourself if needed.
 
 ## API documentation
 
@@ -22,18 +44,18 @@ Make sure you are running [Node.js](https://nodejs.org/) v21 x64 or later. (Curr
 
 ## Development
 
-To develop `iracing-sdk-js` itself, you need working working installation of [node-gyp](https://github.com/nodejs/node-gyp#on-windows).
+Run `npm ci` in the checkout to install the locked dependencies and build the native addon.
 
-Useful commands:
-
-* `yarn rebuild` rebuilds binary addon
-* `yarn test` runs mocked tests
-* `yarn smoke-tests` runs tests that requires iRacing to be running
-* `yarn ready` runs all tests and updates docs
+* `npm test` runs the offline JavaScript, native snapshot and TypeScript checks.
+* `npm run smoke-test` checks live telemetry and session data. It fails after 15 seconds without a loaded session or replay.
+* `npm run rebuild` recompiles the addon.
+* `npm run ready` rebuilds, runs offline checks and regenerates the README.
+* `npm run write-samples` refreshes the sample JSON with live data and replaces driver names and account identifiers. Review the output before sharing.
+* `npm run prepare-release` runs the offline checks, live smoke test, sample refresh, type checks against the new samples, dependency audit and package preview. Use a private Test Drive. This command does not publish or tag a release.
 
 ## License
 
-Released under the [MIT License](https://github.com/friss/iracing-sdk-js/blob/main/LICENSE.md).
+Released under the [MIT License](https://github.com/friss/iracing-sdk-js/blob/main/LICENSE).
 
 ## Credits
 Originally based on [node-irsdk](https://github.com/apihlaja/node-irsdk) by [apihlaja](https://github.com/apihlaja).
